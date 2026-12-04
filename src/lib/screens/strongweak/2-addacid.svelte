@@ -155,19 +155,19 @@
 	{#each [1, 2, 3] as i (i)}
 		<div
 			bind:this={captions[i - 1]}
-			class="col-start-1 row-start-1 flex flex-col items-center justify-end gap-2 text-2xl short:text-xl"
+			class="col-start-1 row-start-1 flex flex-col items-center justify-end gap-2 text-2xl"
 			style:opacity={seen(i) * (i === 1 ? clamp01((e - 0.8) / 0.2) : 1)}
 			style:translate="0 {lift(i)}px"
 		>
 			{#if i === 1}
-				<p class="text-4xl font-bold short:text-3xl">Water is always autoionising</p>
+				<p class="text-4xl font-bold">Water is always autoionising</p>
 				<p>
 					{@html chem('2H2O')}
 					<Arrow reversible class="inline w-10 align-middle" />
 					{@html chem('H3O+ + OH-')}
 				</p>
 			{:else if i === 2}
-				<p class="text-4xl font-bold short:text-3xl">{@html chem('Every HCl gives a proton to water')}</p>
+				<p class="text-4xl font-bold">{@html chem('Every HCl gives a proton to water')}</p>
 				<p>{@html chem('(because it\'s a strong acid)')}</p>
 				<p>
 					{@html chem('HCl + H2O')}
@@ -175,7 +175,7 @@
 					{@html chem('H3O+ + Cl-')}
 				</p>
 			{:else if i === 3}
-				<p class="max-w-3xl text-3xl font-bold short:text-2xl">
+				<p class="max-w-3xl text-3xl font-bold">
 					{@html chem(
 						'Since [H3O+] increased, equilibrium shifts right to water to maintain K<sub>w</sub> = 10<sup>−14</sup>'
 					)}
@@ -232,7 +232,7 @@
 
 <!-- pH + pOH -->
 <div
-	class="pointer-events-none fixed top-32 right-10 flex w-72 flex-col gap-4 text-xl text-black short:top-28 short:w-64 short:gap-3 short:text-lg"
+	class="pointer-events-none fixed top-32 right-10 flex w-72 flex-col gap-4 text-xl text-black"
 	style:opacity={e}
 >
 	{#each [{ name: 'pH', v: pH, text: 'text-red', bar: 'bg-red', track: 'bg-red/15' }, { name: 'pOH', v: pOH, text: 'text-blue', bar: 'bg-blue', track: 'bg-blue/15' }] as row (row.name)}

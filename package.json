@@ -19,6 +19,8 @@
 		"@sveltejs/kit": "^2.63.0",
 		"@sveltejs/vite-plugin-svelte": "^7.1.2",
 		"@tailwindcss/vite": "^4.3.0",
+		"@types/matter-js": "^0.20.2",
+		"@types/node": "^26.6.11",
 		"prettier": "^3.8.3",
 		"prettier-plugin-svelte": "^4.1.0",
 		"prettier-plugin-tailwindcss": "^0.8.0",
@@ -30,6 +32,7 @@
 	},
 	"dependencies": {
 		"@box2d/core": "^0.10.0",
-		"@box2d/particles": "^0.10.0"
+		"@box2d/particles": "^0.10.0",
+		"matter-js": "^0.20.0"
 	}
 }

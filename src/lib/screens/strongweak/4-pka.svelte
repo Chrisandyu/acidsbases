@@ -47,7 +47,7 @@
 {#snippet graph(sign: number, color: string)}
 	<svg
 		viewBox="0 0 {W} {H}"
-		class="w-full max-w-sm short:max-w-[17rem]"
+		class="w-full max-w-sm"
 		role="img"
 		aria-label="graph"
 		onpointermove={(e) => follow(e, e.currentTarget)}
@@ -81,11 +81,11 @@
 
 <div bind:this={root} class="h-full w-full overflow-y-auto pt-4 pb-6">
 	<div
-		class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl leading-relaxed text-black short:gap-6 short:text-xl"
+		class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl leading-relaxed text-black"
 	>
 		<!-- big Ka = strong -->
 		<section class="flex flex-col gap-5">
-			<h2 class="text-3xl font-bold short:text-2xl">
+			<h2 class="text-3xl font-bold">
 				Bigger <span class="text-red">K<sub>a</sub></span> = stronger acid
 			</h2>
 			<p>
@@ -94,7 +94,7 @@
 				)}
 			</p>
 			<div class="flex justify-center gap-24 text-center">
-				<p class="text-3xl short:text-2xl">
+				<p class="text-3xl">
 					<b class="text-red">K<sub>a</sub></b> =
 					<Fraction>
 						{#snippet top()}<span class="text-[1.4em]">{@html chem('[H3O+][A-]')}</span>{/snippet}
@@ -102,7 +102,7 @@
 					</Fraction>
 				</p>
 				<div class="flex flex-col items-center gap-2">
-					<p class="text-3xl short:text-2xl">
+					<p class="text-3xl">
 						<b class="text-red">K<sub>a</sub></b> =
 						<Fraction>
 							{#snippet top()}<span class="text-[0.7em]">{@html chem('[H3O+][A-]')}</span>{/snippet}
@@ -116,7 +116,7 @@
 
 		<!-- 1: log and -log together -->
 		{#if step >= 1}
-			<div in:fade={{ duration: 500 }} data-step="1" class="flex flex-col gap-10 short:gap-6">
+			<div in:fade={{ duration: 500 }} data-step="1" class="flex flex-col gap-10">
 				<hr class="rounded-full border-t-3 border-text" />
 				<section class="grid grid-cols-2 gap-12">
 					<div class="flex flex-col items-center gap-3">
@@ -142,7 +142,7 @@
 					<span class="text-red">K<sub>a</sub></span> = smaller
 					<span class="text-red">pK<sub>a</sub></span>
 				</p>
-				<p class="rounded-xl border-3 border-black/60 px-8 py-3 text-3xl font-bold short:text-2xl">
+				<p class="rounded-xl border-3 border-black/60 px-8 py-3 text-3xl font-bold">
 					lower <span class="text-red">pK<sub>a</sub></span> = stronger acid
 				</p>
 				<p class="text-xl text-subtext0">

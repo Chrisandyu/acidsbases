@@ -100,7 +100,7 @@
 	<div class="flex justify-center">
 		<svg
 			viewBox="80 15 230 100"
-			class="w-sm shrink-0 short:w-64"
+			class="w-sm shrink-0"
 			role="img"
 			aria-label="one water passing a proton to another"
 		>
@@ -113,11 +113,11 @@
 		</svg>
 	</div>
 
-	<div bind:this={surface} class="mt-6 short:mt-3"></div>
+	<div bind:this={surface} class="mt-6"></div>
 
 	<!-- in the water -->
 	<div
-		class="mt-16 flex flex-col items-center gap-4 text-3xl text-black short:mt-6 short:gap-3 short:text-2xl"
+		class="mt-16 flex flex-col items-center gap-4 text-3xl text-black"
 	>
 		<p class="line" class:hidden-line={lines < 1}>Water can steal a proton from itself</p>
 		<p class="line" class:hidden-line={lines < 1}>
@@ -131,7 +131,7 @@
 
 		<!-- K = [H3O+][OH-] / [H2O] , then cross out denom-->
 		<div
-			class="line mt-6 flex items-center gap-4 text-4xl short:mt-0 short:text-3xl"
+			class="line mt-6 flex items-center gap-4 text-4xl"
 			class:hidden-line={lines < 3}
 		>
 			<span class="font-bold">K</span>
@@ -152,10 +152,10 @@
 			<span>{@html chem('[H3O+][OH-]')}</span>
 			<span>=</span>
 			<b>1.0 × 10<sup>−14</sup></b>
-			<span class="mx-3 text-xl text-subtext0 short:text-lg">at 25 °C</span>
+			<span class="mx-3 text-xl text-subtext0">at 25 °C</span>
 		</div>
 
-		<p class="line mt-4 text-xl text-subtext0 short:text-lg" class:hidden-line={lines < 3}>
+		<p class="line mt-4 text-xl text-subtext0" class:hidden-line={lines < 3}>
 			The reason pure solids and liquids are 1 is
 			<a
 				href="https://new.scielo.br/j/qn/a/FrbFh3xX7KL3DjrThWcTBgc/?format=html&lang=en&ilang=en"

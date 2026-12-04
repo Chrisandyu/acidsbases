@@ -3,6 +3,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import { modules } from '$lib/modules';
 	import { tint } from '$lib/palette';
+	import { chem } from '$lib/chem';
 
 	//--color-rosewater: #dc8a78;
 	const colors = css
@@ -11,8 +12,7 @@
 		.map((line) => line.trim())
 		.filter((line) => line.startsWith('--color-'))
 		.map((line) => {
-
-		    //split first/second half into array
+			//split first/second half into array
 			const [name, value] = line.slice('--color-'.length).split(':');
 			//remove whitespace and semicolon
 			return { name, hex: value.split(';')[0].trim() };
@@ -48,5 +48,13 @@
 		<Button color="green">Neutral</Button>
 		<Button color="blue">Base</Button>
 		<Button variant="ghost">Ghost</Button>
+	</section>
+
+	<!-- charge glow at a few sizes, coloured text should have none -->
+	<section class="space-y-4 text-black">
+		{#each ['text-[1rem]', 'text-xl', 'text-3xl'] as size (size)}
+			<p class={size}>{@html chem('H3O+ + OH- → 2H2O, Na+ + Cl-, O^2-')}</p>
+		{/each}
+		<p class="text-2xl font-bold text-blue">{@html chem('Don’t bases accept H+?')}</p>
 	</section>
 </main>

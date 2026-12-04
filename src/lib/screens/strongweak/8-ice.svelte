@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { fade, fly } from 'svelte/transition';
+	import { fade } from 'svelte/transition';
 	import Arrow from '$lib/components/Arrow.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Fraction from '$lib/components/Fraction.svelte';
 	import { chem } from '$lib/chem';
+	import { solve } from '$lib/fall';
+	import { general } from '$lib/ingeneral';
+	import magnet from '$lib/assets/magnet.png';
+	import hammer from '$lib/assets/hammer.png';
+	import pencil from '$lib/assets/pencil.png';
 
 	// typed text -> number. takes 0.0038, 3.8e-3, 3.8x10^-3, −
 	function num(s = '') {
@@ -16,7 +21,10 @@
 	}
 	const norm = (s = '') => s.replace(/\s/g, '').replace(/[−–]/g, '-').toLowerCase();
 	const near = (a: number, b: number) => (s: string) => num(s) >= a && num(s) <= b;
-	const oneOf = (...ok: string[]) => (s: string) => ok.includes(norm(s));
+	const oneOf =
+		(...ok: string[]) =>
+		(s: string) =>
+			ok.includes(norm(s));
 
 	// every blank: how to check it + what it shows once its right
 	const blanks: Record<string, { test: (s: string) => boolean; show: string; w?: string }> = {
@@ -25,7 +33,7 @@
 		I3: { test: (s) => num(s) === 0, show: '0' },
 		C0: { test: oneOf('-x'), show: '−x' },
 		C3: { test: oneOf('+x', 'x'), show: '+x' },
-		E0: { test: oneOf('0.80-x', '0.8-x'), show: '0.80 − x', w: 'w-44' },
+		E0: { test: oneOf('0.80-x', '0.8-x'), show: '0.80 − x', w: 'w-36' },
 		E2: { test: oneOf('x', '+x', '0+x'), show: 'x' },
 		E3: { test: oneOf('x', '+x', '0+x'), show: 'x' },
 		x: { test: near(3.75e-3, 3.85e-3), show: '', w: 'w-40' },
@@ -43,6 +51,16 @@
 		// the box turns into text, so move on to the next one
 		tick().then(() => root.querySelector<HTMLInputElement>('input[data-blank]')?.focus());
 	}
+	// which box has our cursor. it lives at the end of the text, no moving it about
+	let focused = $state<string | null>(null);
+	function toEnd(e: Event, key: string) {
+		const box = e.currentTarget as HTMLInputElement;
+		focused = key;
+		box.setSelectionRange(box.value.length, box.value.length);
+	}
+	const stay = (e: KeyboardEvent) =>
+		['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key) &&
+		e.preventDefault();
 	// enter or clicking away with something wrong in it
 	function miss(key: string) {
 		if (typed[key] && !ok[key]) bad[key] = true;
@@ -55,20 +73,33 @@
 	const change = ['C0', 'C3'];
 	const equilibrium = ['E0', 'E2', 'E3'];
 
-	// the walkthrough after the I row, one line each, typed out. spot = what the light is on
-	const talk = [
+	// the walkthrough after the I row, one line each. spot = what the light is on, none = light opens up.
+	// add = tacks onto the line before instead of replacing it. also = a second light that comes in too
+	const talk: { say: string; spot: string | null; add?: boolean; also?: string }[] = [
 		{ say: 'We have Ka', spot: 'ka' },
-		{ say: 'and we are trying to find [H3O+]', spot: 'h3o' },
-		{ say: 'so we define it as x', spot: 'C2' },
+		{ say: 'and we are trying to find [H3O+]', spot: 'h3o', add: true },
+		{ say: 'so we define it as x', spot: 'h3o', also: 'C2' },
 		{ say: 'We can find the conjugate base because it’s the same as [H3O+]', spot: 'base' },
 		{
-			say: 'and we can find the acid because it’s the initial acid added subtracted by the amount of base at equilibrium',
+			say: 'and we can find the amount of acid at eq because it’s the initial acid added subtracted by the amount of base at equilibrium',
 			spot: 'acid'
 		},
-		{ say: 'So fill out the ICE table!', spot: 'table' }
+		{ say: 'So fill out the ICE table!', spot: null }
 	];
+
 	let started = $state(false);
+	let lit = $state(false); // goes dark first, then the light comes in
 	let line = $state(0); // which talk line
+	function start() {
+		started = true;
+		setTimeout(() => (lit = true), 1200);
+	}
+	// debug: straight past the walkthrough, everything filled in
+	function skip() {
+		started = lit = true;
+		for (const k of Object.keys(blanks)) ok[k] = true;
+		line = talk.length;
+	}
 
 	const stage = $derived(
 		!started
@@ -90,144 +121,330 @@
 
 	// what the light is on + what it says
 	const target = $derived(
-		stage === 1 ? initial.find((k) => !ok[k])! : stage === 2 ? talk[line].spot : null
+		!lit ? null : stage === 1 ? initial.find((k) => !ok[k])! : stage === 2 ? talk[line].spot : null
 	);
-	const caption = $derived(
-		stage === 1
-			? target === 'I2'
-				? 'First, how much of each do we have? (ignore the tiny bit from water)'
-				: 'First, how much of each do we have?'
-			: stage === 2
-				? talk[line].say
-				: ''
-	);
-
-	// typewriter, a letter every 22ms. then a pause before the next line, click skips either
-	let letters = $state(0);
-	$effect(() => {
-		const text = caption;
-		letters = 0;
-		const timer = setInterval(() => {
-			if (letters >= text.length) return clearInterval(timer);
-			letters++;
-		}, 22);
-		return () => clearInterval(timer);
+	// the caption on screen: every line that goes together, the later ones fade in when its their turn
+	const first = $derived.by(() => {
+		let i = Math.min(line, talk.length - 1);
+		while (talk[i].add) i--;
+		return i;
 	});
-	const typing = $derived(letters < caption.length);
+	const parts = $derived.by(() => {
+		if (!lit) return [];
+		if (stage === 1) return ['How much of each initial reactants do we have?'];
+		if (stage !== 2) return [];
+		let end = first + 1;
+		while (talk[end]?.add) end++;
+		return talk.slice(first, end).map((t) => t.say);
+	});
+	const caption = $derived(stage === 2 ? talk[line].say : parts.join(' '));
+
+	// each line waits long enough to read it, click skips
 	$effect(() => {
-		if (stage !== 2 || typing) return;
-		const wait = setTimeout(next, 1700);
+		if (stage !== 2) return;
+		const wait = setTimeout(next, 3200 + caption.length * 75);
 		return () => clearTimeout(wait);
 	});
-	function next() {
-		if (typing) return (letters = caption.length);
-		line++;
-	}
-	// half typed text through chem, Ka gets its subscript
-	const shown = $derived(
-		chem(caption.slice(0, letters)).replace(
-			/Ka\b/g,
-			'<span class="text-red-light">K<sub>a</sub></span>'
-		)
-	);
+	const next = () => line++;
+	// Ka gets its subscript
+	const shown = (s: string) =>
+		chem(s).replace(/Ka\b/g, '<span class="text-red">K<sub>a</sub></span>');
 
-	// the spotlight. eases towards whatever its on every frame so it follows scrolling too.
-	// a = how dark the rest is. once theres nothing to light it grows past the screen + fades out
-	let light = $state({ x: 0, y: 0, w: 0, h: 0, a: 0 });
+	// the spotlights. a full screen dark layer with round holes cut in it, eased every frame so they
+	// follow scrolling too. each light flies in from its own spot offscreen. from = where it starts
+	type From = (b: DOMRect, r: number) => [number, number];
+	const offBR: From = (b, r) => [innerWidth + r, innerHeight + r];
+	const offTL: From = (b, r) => [-r, -r];
+	const offBL: From = (b, r) => [-r, innerHeight + r];
+	const offTop: From = (b, r) => [b.x + b.width / 2, -r];
+	type Want = { spot: string; from: From };
+	// which lights should be on right now. the initial ones all shut once theyre filled, the walkthrough
+	// one comes in fresh
+	const wanted = $derived.by(() => {
+		const w: Record<string, Want> = {};
+		if (!lit) return w;
+		if (stage === 1) {
+			w.I0 = { spot: 'I0', from: offBR };
+			if (ok.I0) w.I2 = { spot: 'I2', from: offTL };
+			if (ok.I2) w.I3 = { spot: 'I3', from: offBL };
+			// second light comes down from the top onto the 0.80M till they put it in
+			if (!ok.I0) w.given = { spot: 'given', from: offTop };
+		}
+		if (stage === 2) {
+			const t = talk[line];
+			if (t.spot) w.main = { spot: t.spot, from: offBR };
+			if (t.also) w.also = { spot: t.also, from: offBL };
+		}
+		return w;
+	});
+
+	// a = how dark. mask = the holes, worked out every frame
+	let a = $state(0);
+	let mask = $state('none');
 	let root = $state<HTMLDivElement>();
 	onMount(() => {
+		// f = how open the hole is
+		let lights: Record<string, { x: number; y: number; r: number; f: number }> = {};
 		let raf = 0;
 		let then = performance.now();
 		function frame(now: number) {
 			const dt = Math.min(0.05, (now - then) / 1000);
 			then = now;
-			const el = target && root.querySelector(`[data-spot="${target}"]`);
-			let goal = { ...light, a: 0 };
-			if (el) {
-				const r = el.getBoundingClientRect();
-				goal = {
-					x: r.x + r.width / 2,
-					y: r.y + r.height / 2,
-					w: r.width * 1.25 + 70,
-					h: r.height * 1.5 + 60,
-					a: 1
+			const ease = (v: number, want: number, rate: number) =>
+				v + (want - v) * (1 - Math.exp(-dt * rate));
+			// hole big enough that the thing sits well inside the clear middle bit
+			const size = (b: DOMRect) => (Math.hypot(b.width, b.height) / 2 + 30) / 0.7;
+			const keys = Object.keys(wanted);
+			// all dark first, then dark while anything's lit
+			if ((started && !lit) || keys.length) a = ease(a, 1, 2.5);
+			else if (a > 0.01) {
+				// nothing left to light: zoom out at a steady speed till even the dark ring is past every
+				// corner, only then fade
+				let gone = true;
+				for (const l of Object.values(lights)) {
+					const far = Math.hypot(Math.max(l.x, innerWidth - l.x), Math.max(l.y, innerHeight - l.y));
+					if (0.9 * l.r > far) continue;
+					l.r += 3000 * dt;
+					gone = false;
+				}
+				if (gone) a = ease(a, 0, 4);
+			} else lights = {};
+			for (const k of keys) {
+				const w = wanted[k];
+				const el = root!.querySelector(`[data-spot="${w.spot}"]`);
+				if (!el) continue;
+				const b = el.getBoundingClientRect();
+				const x = b.x + b.width / 2;
+				const y = b.y + b.height / 2;
+				const r = size(b);
+				if (!lights[k]) {
+					const [sx, sy] = w.from(b, r);
+					lights[k] = { x: sx, y: sy, r, f: 1 };
+				}
+				const l = lights[k];
+				lights[k] = {
+					x: ease(l.x, x, 3.5),
+					y: ease(l.y, y, 3.5),
+					r: ease(l.r, r, 6),
+					f: ease(l.f, 1, 6)
 				};
-			} else if (light.a > 0.01) goal = { ...light, w: innerWidth * 3, h: innerHeight * 3, a: 0 };
-			// first time on, start where it lands instead of flying in from the corner
-			if (el && !light.w) light = { ...goal, a: 0 };
-			const k = 1 - Math.exp(-dt * (el ? 6 : 2.5));
-			if (el || light.a > 0.01)
-				light = {
-					x: light.x + (goal.x - light.x) * k,
-					y: light.y + (goal.y - light.y) * k,
-					w: light.w + (goal.w - light.w) * k,
-					h: light.h + (goal.h - light.h) * k,
-					a: light.a + (goal.a - light.a) * k
-				};
+			}
+			// lights that arent wanted any more shut where they are
+			if (keys.length)
+				for (const k of Object.keys(lights)) {
+					if (wanted[k]) continue;
+					lights[k].f = ease(lights[k].f, 0, 4);
+					if (lights[k].f < 0.01) delete lights[k];
+				}
+			const shown = Object.values(lights);
+			mask = shown.length ? shown.map((l) => hole(l, l.f)).join(', ') : 'none';
 			raf = requestAnimationFrame(frame);
 		}
 		raf = requestAnimationFrame(frame);
 		return () => cancelAnimationFrame(raf);
 	});
+	// cartoony stage light: clear middle then two flat rings, each a step darker. f closes it up
+	const hole = (l: { x: number; y: number; r: number }, f = 1) => {
+		const dark = (v: number) => `rgb(0 0 0 / ${1 - f * (1 - v)})`;
+		return `radial-gradient(circle ${Math.max(1, l.r)}px at ${l.x}px ${l.y}px, ${dark(0)} 70%, ${dark(0.3)} 70.4% 80%, ${dark(0.62)} 80.4% 90%, black 90.4%)`;
+	};
+	// no scrolling while anything's playing or we're scrolling for them. typing in a box still works
+	let locks = $state(0);
+	let busy = $state(false); // the solution bits playing, debug buttons go
+	const playing = $derived(locks > 0 || busy);
+	$effect(() => {
+		if (!playing) return;
+		const block = (e: Event) => e.preventDefault();
+		const keys = (e: KeyboardEvent) => {
+			if (e.target instanceof HTMLInputElement) return;
+			if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key))
+				e.preventDefault();
+		};
+		root.addEventListener('wheel', block, { passive: false });
+		root.addEventListener('touchmove', block, { passive: false });
+		addEventListener('keydown', keys);
+		return () => {
+			root.removeEventListener('wheel', block);
+			root.removeEventListener('touchmove', block);
+			removeEventListener('keydown', keys);
+		};
+	});
+	async function locked(f: () => Promise<unknown>) {
+		locks++;
+		try {
+			await f();
+		} finally {
+			locks--;
+		}
+	}
+	// our own smooth scrolls, locked till theyre done
+	const glideTo = (go: () => void) =>
+		locked(async () => {
+			go();
+			await sleep(900);
+		});
+
 	// new thing in the light: bring it to the middle, and put the cursor in it if its a box
 	$effect(() => {
 		const key = target;
 		if (!key) return;
 		tick().then(() => {
 			const el = root.querySelector(`[data-spot="${key}"]`);
-			el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			glideTo(() => el?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
 			el?.querySelector('input')?.focus({ preventScroll: true });
 		});
 	});
-	// caption goes on whichever half the light isn't
-	const low = $derived(light.y > innerHeight * 0.55);
 
-	// each new bit after the walkthrough scrolls into view
+	// each new bit after the table goes at the bottom, so just scroll all the way down
+	const bottom = () => glideTo(() => root.scrollTo({ top: root.scrollHeight, behavior: 'smooth' }));
 	$effect(() => {
-		const s = stage;
-		if (s < 3) return;
-		tick().then(() =>
-			root
-				.querySelector(`[data-stage="${s}"]`)
-				?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-		);
+		if (stage < 4) return;
+		tick().then(bottom);
 	});
 
 	// their turn, ka from pH. a x 10^b
 	const ka = $derived(num(typed.a) * 10 ** num(typed.b));
 	let checked = $state<boolean | null>(null);
+	const line_ =
+		'border-b-2 bg-transparent text-center leading-[1.4em] outline-none transition-colors';
 	const check = () => (checked = ka >= 1.7e-4 && ka <= 1.9e-4);
-	let solution = $state(false);
-	async function reveal() {
-		solution = true;
+	// show solution: 1 = x line, 2 = + table (numbers get thrown in), 3 = + Ka
+	let solved = $state(0);
+	let tableB = $state<HTMLDivElement>();
+	let magnetEl = $state<HTMLImageElement>();
+	let hammerEl = $state<HTMLImageElement>();
+	let pencilEl = $state<HTMLImageElement>();
+	// the in general bit after it
+	let generalOn = $state(false);
+	// after the answer's shown, they press :) to get the in general bit
+	let smile = $state(false);
+	const onSmile = () =>
+		locked(async () => {
+			smile = false;
+			await playGeneral();
+		});
+	let generalEl = $state<HTMLElement>();
+	let ropesEl = $state<HTMLCanvasElement>();
+	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+	// the whole show solution run is locked, the gaps between bits too
+	const reveal = () =>
+		locked(async () => {
+			solved = 1;
+			await tick();
+			bottom();
+			await sleep(1500);
+			solved = 2;
+			await tick();
+			bottom();
+			await sleep(2000);
+			await play();
+		});
+	// the numbers flying in. play again = the debug replay button
+	async function play() {
+		busy = true;
+		try {
+			// replay: the general bit goes too, it comes back after
+			generalOn = false;
+			smile = false;
+			solved = 2;
+			await solve({
+				root,
+				from: root.querySelector('[data-spot="table"]')!,
+				to: tableB!,
+				hammer: hammerEl!,
+				magnet: magnetEl!
+			});
+			solved = 3;
+			smile = true;
+			await tick();
+			bottom();
+		} finally {
+			busy = false;
+		}
+	}
+	async function debugHammers() {
+		skip();
 		await tick();
-		root
-			.querySelector('[data-solution]')
-			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		reveal();
+	}
+	// record = draw the rubbing out with the mouse instead of playing it
+	const debugGeneral = (record = false) =>
+		locked(async () => {
+			skip();
+			solved = 3;
+			await tick();
+			// the table's numbers only show once the hammer bit's put them there
+			root.querySelectorAll<HTMLElement>('[data-piece]').forEach((el) => (el.style.opacity = '1'));
+			bottom();
+			await sleep(800);
+			await playGeneral(record);
+		});
+	// no bottom() here, the page going down to it is the animation's job
+	async function playGeneral(record = false) {
+		busy = true;
+		try {
+			generalOn = true;
+			await tick();
+			await general({
+				root,
+				section: generalEl!,
+				canvas: ropesEl!,
+				magnet: magnetEl!,
+				hammer: hammerEl!,
+				pencil: pencilEl!,
+				record
+			});
+		} finally {
+			busy = false;
+		}
+		// the debug button's back under it
+		await tick();
+		bottom();
 	}
 </script>
 
-<!-- a blank, turns into the answer once its right. same look as the boxes on the ka slide -->
+<!-- a blank, turns into the answer once its right. just a line so it sits into the table -->
 {#snippet blank(key: string)}
 	{#if ok[key]}
 		<span in:fade>{@html blanks[key].show}</span>
 	{:else}
-		<input
-			data-blank
-			value={typed[key] ?? ''}
-			oninput={(e) => type(key, e.currentTarget.value)}
-			onkeydown={(e) => e.key === 'Enter' && miss(key)}
-			onblur={() => miss(key)}
-			aria-label={key}
-			spellcheck="false"
-			autocomplete="off"
-			class="h-[1.5em] {blanks[key].w ??
-				'w-24'} rounded-md border-2 border-dashed bg-transparent text-center leading-[1.4em] outline-none {bad[
-				key
-			]
-				? 'border-red'
-				: 'border-subtext0 focus:border-black/50'}"
-		/>
+		<span class="relative inline-flex">
+			<input
+				data-blank
+				value={typed[key] ?? ''}
+				oninput={(e) => type(key, e.currentTarget.value)}
+				onkeydown={(e) => {
+					stay(e);
+					if (e.key === 'Enter') miss(key);
+				}}
+				onfocus={(e) => toEnd(e, key)}
+				onpointerup={(e) => toEnd(e, key)}
+				onblur={() => {
+					focused = null;
+					miss(key);
+				}}
+				aria-label={key}
+				spellcheck="false"
+				autocomplete="off"
+				class="h-[1.4em] caret-transparent {blanks[key].w ?? 'w-24'} {line_} {bad[key]
+					? 'border-red'
+					: 'border-black/25 focus:border-peach-deep'}"
+			/>
+			{@render caret(key)}
+		</span>
+	{/if}
+{/snippet}
+
+<!-- our blinking cursor (the real one's hidden), always right after the text. the invisible copy of
+ the text pushes it along. key restarts the blink so it stays solid while typing -->
+{#snippet caret(key: string)}
+	{#if focused === key}
+		<span class="pointer-events-none absolute inset-0 flex items-center justify-center">
+			<span class="invisible whitespace-pre">{typed[key] ?? ''}</span>
+			{#key typed[key]}
+				<span class="blink h-[1.1em] w-0.5 shrink-0 bg-black"></span>
+			{/key}
+		</span>
 	{/if}
 {/snippet}
 
@@ -254,12 +471,14 @@
 <!-- big ice table. cells: html, '?key' for a blank, '' for nothing yet. spots names the cells for the light -->
 {#snippet ice(
 	names: string[],
-	table: { letter: string; rest: string; cells: string[] }[],
+	table: { letter: string; rest: string; cells: string[]; idk?: string[] }[],
 	spots = false
 )}
+	<!-- spots = the main one. minmax(0,1fr) so what's in a cell never changes the column widths, both
+	 tables come out the same so the numbers can drop from one into the other -->
 	<div
 		data-spot={spots ? 'table' : undefined}
-		class="grid grid-cols-[auto_1fr_auto_1fr_auto_1fr_auto_1fr] items-center text-center text-3xl text-black short:text-2xl"
+		class="grid grid-cols-[auto_repeat(3,minmax(0,1fr)_auto)_minmax(0,1fr)] items-center text-center text-3xl text-black"
 	>
 		<span></span>
 		{#each names as name, j (j)}
@@ -268,27 +487,49 @@
 					{#if j === 2}<Arrow reversible class="w-12" />{:else}+{/if}
 				</span>
 			{/if}
-			<span class="py-3 font-bold">{@html chem(name)}</span>
+			<span class="py-2 font-bold">{@html chem(name)}</span>
 		{/each}
 		{#each table as row (row.letter)}
-			<span class="flex h-full items-center border-t-2 border-black/25 py-4 pr-8 text-left">
-				<b class="text-4xl text-[color-mix(in_oklab,var(--color-peach),black_15%)] short:text-3xl"
-					>{row.letter}</b
-				><span class="text-lg">{row.rest}</span>
+			<span
+				data-row={row.letter}
+				class="flex h-full items-center border-t-2 border-black/25 py-2.5 pr-8 text-left"
+			>
+				<b class="text-4xl text-peach-deep">{row.letter}</b><span class="text-lg"
+					>{row.rest}</span
+				>
 			</span>
 			{#each row.cells as cell, j (j)}
 				{#if j}<span class="h-full border-t-2 border-black/25"></span>{/if}
-				<span class="flex h-full items-center justify-center border-t-2 border-black/25 py-4">
-					<span data-spot={spots && j !== 1 ? `${row.letter}${j}` : undefined} class="px-1">
+				<span
+					class="relative flex h-full items-center justify-center border-t-2 border-black/25 py-2.5"
+				>
+					<!-- fixed height so the row doesnt grow when a box shows up -->
+					<span
+						data-spot={spots && j !== 1 ? `${row.letter}${j}` : undefined}
+						class="flex h-[1.6em] items-center px-1"
+					>
 						{#if j === 1}
 							<!-- water is a liquid, it stays out of K -->
 							—
 						{:else if cell.startsWith('?')}
 							{@render blank(cell.slice(1))}
 						{:else if cell}
-							<span in:fade>{@html cell}</span>
+							<!-- the solution table's numbers start hidden, the show solution bit throws them in -->
+							<span
+								in:fade
+								data-piece={spots ? undefined : `${row.letter}${j}`}
+								class="inline-block {spots ? '' : 'opacity-0'}">{@html cell}</span
+							>
 						{/if}
 					</span>
+					<!-- one idk per row, hangs off the right so the columns dont change -->
+					{#if row.idk && j === row.cells.length - 1}
+						<button
+							onclick={() => idk(row.idk!)}
+							class="absolute top-1/2 left-full ml-6 -translate-y-1/2 text-xl whitespace-nowrap text-blue underline underline-offset-4"
+							>idk</button
+						>
+					{/if}
 				</span>
 			{/each}
 		{/each}
@@ -303,21 +544,23 @@
 
 <div
 	bind:this={root}
-	class="h-full w-full overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-10"
+	class="h-full w-full overflow-x-hidden overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-10"
 >
 	<div
-		class="mx-auto flex max-w-5xl flex-col gap-10 text-2xl leading-relaxed text-black short:gap-7 short:text-xl"
+		class="mx-auto flex max-w-5xl flex-col gap-10 text-2xl leading-relaxed text-black"
 	>
-		<section class="flex flex-col gap-2">
-			<p class="text-3xl font-bold short:text-2xl">
-				Vinegar is about 0.80 M acetic acid. What's its pH?
-			</p>
-			<p><span class="text-red">K<sub>a</sub></span> = 1.8 × 10<sup>−5</sup></p>
-		</section>
+		<!-- question on the left, Ka on the right so the table fits on a laptop -->
+		<div class="flex items-center justify-between gap-8">
+			<section class="flex flex-col gap-2">
+				<p class="text-3xl font-bold">
+					What is the pH of <span data-spot="given">0.80M</span> of vinegar?
+				</p>
+				<p class="self-start">
+					<span class="text-red">K<sub>a</sub></span> = 1.8 × 10<sup>−5</sup>
+				</p>
+			</section>
 
-		<!-- Ka comes up once the I row is in, the walkthrough points at bits of it -->
-		{#if stage >= 2}
-			<p in:fly={{ y: 30, duration: 600 }} class="flex justify-center text-3xl short:text-2xl">
+			<p class="text-3xl">
 				<span data-spot="ka" class="inline-flex items-center gap-3 px-2">
 					<span class="text-red">K<sub>a</sub></span> =
 					<Fraction>
@@ -328,7 +571,7 @@
 					</Fraction>
 				</span>
 			</p>
-		{/if}
+		</div>
 
 		<section class="flex flex-col gap-3">
 			{@render ice(
@@ -342,39 +585,37 @@
 					{
 						letter: 'C',
 						rest: 'hange',
-						cells: [stage >= 3 ? '?C0' : '', '', xIn ? '+x' : '', stage >= 3 ? '?C3' : '']
+						cells: [stage >= 3 ? '?C0' : '', '', xIn ? '+x' : '', stage >= 3 ? '?C3' : ''],
+						idk: stage === 3 && !all(change) ? change : undefined
 					},
 					{
 						letter: 'E',
 						rest: 'quilibrium',
-						cells: stage >= 3 && all(change) ? ['?E0', '', '?E2', '?E3'] : ['', '', '', '']
+						cells: stage >= 3 && all(change) ? ['?E0', '', '?E2', '?E3'] : ['', '', '', ''],
+						idk: stage === 3 && all(change) && !all(equilibrium) ? equilibrium : undefined
 					}
 				],
 				true
 			)}
 			{#if stage === 0}
-				<div class="mt-4 self-center">
-					<Button color="peach" onclick={() => (started = true)}>start!</Button>
+				<div class="mt-4 flex items-center gap-6 self-center">
+					<Button color="peach" onclick={start}>start!</Button>
+					<button onclick={debugHammers} class="text-sm text-black/40 underline">debug 1</button>
+					<button onclick={() => debugGeneral()} class="text-sm text-black/40 underline"
+						>debug 2</button
+					>
+					<!-- press, draw how the eraser goes with the mouse, let go: saved for the real thing -->
+					<button onclick={() => debugGeneral(true)} class="text-sm text-black/40 underline"
+						>record erase</button
+					>
 				</div>
-			{:else if stage === 3}
-				<!-- what to do on the row they're on -->
-				<p in:fade class="flex items-start justify-between gap-8 text-xl">
-					<span>
-						{@html chem(
-							all(change)
-								? 'add I and C'
-								: 'every H3O+ made comes with one CH3COO-, and uses up one CH3COOH'
-						)}
-					</span>
-					{@render idkButton(all(change) ? equilibrium : change)}
-				</p>
 			{/if}
 		</section>
 
 		<!-- E row into Ka, then solve -->
 		{#if stage >= 4}
 			<section in:fade data-stage="4" class="flex flex-col items-center gap-4">
-				<p class="flex items-center gap-3 text-3xl short:text-2xl">
+				<p class="flex items-center gap-3 text-3xl">
 					<span>1.8 × 10<sup>−5</sup> =</span>
 					<Fraction>
 						{#snippet top()}x<sup>2</sup>{/snippet}
@@ -382,9 +623,9 @@
 					</Fraction>
 				</p>
 				<p>
-					x is tiny next to 0.80, so 0.80 − x ≈ 0.80 <span class="text-green">(5% rule)</span>
+					x is very tiny so 0.80 − x ≈ 0.80 <span class="text-green">(5% rule)</span>
 				</p>
-				<p class="mt-2 flex items-center gap-3 text-3xl short:text-2xl">
+				<p class="mt-2 flex items-center gap-3 text-3xl">
 					{#if ok.x}
 						<span in:fade class="flex items-center gap-3">
 							x = {@render sqrt('1.8 × 10<sup>−5</sup> × 0.80')}
@@ -400,7 +641,7 @@
 
 		{#if stage >= 5}
 			<section in:fade data-stage="5" class="flex flex-col items-center gap-3">
-				<p class="flex items-center gap-3 text-3xl short:text-2xl">
+				<p class="flex items-center gap-3 text-3xl">
 					{#if ok.pH}
 						<span in:fade>
 							{@html chem('pH = −log[H3O+] = −log(3.8 × 10<sup>−3</sup>) = <b>2.42</b>')}
@@ -414,44 +655,52 @@
 		{/if}
 
 		{#if stage >= 6}
-			<div in:fade data-stage="6" class="flex flex-col gap-10 short:gap-7">
+			<div in:fade data-stage="6" class="flex flex-col gap-10">
 				<hr class="rounded-full border-t-3 border-text" />
 
 				<!-- their turn: backwards, Ka from pH -->
 				<section class="flex flex-col gap-5">
 					<p>
 						{@html chem(
-							'Ant stings have formic acid (HCOOH)<br> A 0.10 M solution of formic acid a pH of 2.38, find What’s <span class="text-red">K<sub>a</sub></span>?'
+							'Ant stings have formic acid (HCOOH)<br> A 0.10 M solution of formic acid has pH of 2.38, find <span class="text-red">K<sub>a</sub></span>'
 						)}
 					</p>
 					<div class="flex items-center gap-3">
 						<span><span class="text-red">K<sub>a</sub></span> =</span>
 						{#each ['a', 'b'] as part (part)}
 							{#if part === 'b'}<span>× 10</span>{/if}
-							<input
-								bind:value={typed[part]}
-								oninput={() => (checked = null)}
-								onkeydown={(e) => e.key === 'Enter' && check()}
-								inputmode={part === 'a' ? 'decimal' : undefined}
-								aria-label={part === 'a' ? 'number' : 'power of 10'}
-								spellcheck="false"
-								autocomplete="off"
-								class="h-[1.5em] rounded-md border-2 border-dashed bg-transparent text-center leading-[1.4em] outline-none {part ===
-								'a'
-									? 'w-24'
-									: '-mt-6 w-16 text-xl'} {checked === null
-									? 'border-subtext0 focus:border-black/50'
-									: checked
-										? 'border-green'
-										: 'border-red'}"
-							/>
+							<span class="relative inline-flex {part === 'a' ? '' : '-mt-6 text-xl'}">
+								<input
+									bind:value={typed[part]}
+									disabled={solved > 0}
+									oninput={() => (checked = null)}
+									onkeydown={(e) => {
+										stay(e);
+										if (e.key === 'Enter') check();
+									}}
+									onfocus={(e) => toEnd(e, part)}
+									onpointerup={(e) => toEnd(e, part)}
+									onblur={() => (focused = null)}
+									inputmode={part === 'a' ? 'decimal' : undefined}
+									aria-label={part === 'a' ? 'number' : 'power of 10'}
+									spellcheck="false"
+									autocomplete="off"
+									class="h-[1.4em] caret-transparent {line_} {part === 'a' ? 'w-24' : 'w-16'} {checked ===
+									null
+										? 'border-black/25 focus:border-peach-deep'
+										: checked
+											? 'border-green'
+											: 'border-red'}"
+								/>
+								{@render caret(part)}
+							</span>
 						{/each}
 						<span class="ml-2 text-xl {checked ? 'text-green' : 'text-red'}">
 							{checked === null ? '' : checked ? 'yep!' : 'not quite'}
 						</span>
 					</div>
 					<!-- check goes once the answer's out -->
-					{#if !solution}
+					{#if !solved}
 						<div class="flex items-center gap-6">
 							<Button size="sm" color="maroon" onclick={check}>check</Button>
 							<button onclick={reveal} class="text-xl text-blue underline underline-offset-4"
@@ -461,38 +710,102 @@
 					{/if}
 				</section>
 
-				{#if solution}
-					<section in:fade data-solution class="flex flex-col gap-6">
-						<p>
-							{@html chem('We can find [H3O+] from pH and call it x:')}
-							<span class="whitespace-nowrap">x = 10<sup>−2.38</sup> = 4.2 × 10<sup>−3</sup> M</span>
-						</p>
-						<p class="text-xl">
-							{@html chem(
-								'Every H3O+ comes with one HCOO-, so that’s x too. The acid left is what we started with minus x.'
-							)}
-						</p>
-						{@render ice(
-							['HCOOH', 'H2O', 'H3O+', 'HCOO-'],
-							[
-								{ letter: 'I', rest: 'nitial', cells: ['0.10', '', '0', '0'] },
-								{ letter: 'C', rest: 'hange', cells: ['−x', '', '+x', '+x'] },
-								{ letter: 'E', rest: 'quilibrium', cells: ['0.096', '', '0.0042', '0.0042'] }
-							]
-						)}
-						<p class="flex items-center justify-center gap-3 text-3xl short:text-2xl">
-							<span class="text-red">K<sub>a</sub></span> =
-							<Fraction>
-								{#snippet top()}(4.2 × 10<sup>−3</sup>)<sup>2</sup>{/snippet}
-								{#snippet bottom()}0.10 − 0.0042{/snippet}
-							</Fraction>
-							=
-							<Fraction>
-								{#snippet top()}(4.2 × 10<sup>−3</sup>)<sup>2</sup>{/snippet}
-								{#snippet bottom()}0.096{/snippet}
-							</Fraction>
-							= <b>1.8 × 10<sup>−4</sup></b>
-						</p>
+				{#if solved}
+					<section data-solution class="flex flex-col gap-6">
+						<div in:fade>
+							<p class="whitespace-nowrap">
+								{@html chem('[H3O+] = 10<sup>−pH</sup> = 4.2 × 10<sup>−3</sup> M')}
+							</p>
+							<p>Then deduce eq values with initial values:</p>
+						</div>
+						{#if solved >= 2}
+							<div in:fade bind:this={tableB}>
+								{@render ice(
+									['HCOOH', 'H2O', 'H3O+', 'HCOO-'],
+									[
+										{ letter: 'I', rest: 'nitial', cells: ['0.10', '', '0', '0'] },
+										{ letter: 'C', rest: 'hange', cells: ['−x', '', '+x', '+x'] },
+										{ letter: 'E', rest: 'quilibrium', cells: ['0.096', '', '0.0042', '0.0042'] }
+									]
+								)}
+							</div>
+						{/if}
+						{#if solved >= 3}
+							<p in:fade class="flex items-center justify-center gap-3 text-3xl">
+								<span class="text-red">K<sub>a</sub></span> =
+								<Fraction>
+									{#snippet top()}(4.2 × 10<sup>−3</sup>)<sup>2</sup>{/snippet}
+									{#snippet bottom()}0.10 − 0.0042{/snippet}
+								</Fraction>
+								=
+								<Fraction>
+									{#snippet top()}(4.2 × 10<sup>−3</sup>)<sup>2</sup>{/snippet}
+									{#snippet bottom()}0.096{/snippet}
+								</Fraction>
+								= <b>1.8 × 10<sup>−4</sup></b>
+							</p>
+						{/if}
+						{#if smile}
+							<div in:fade class="flex justify-center">
+								<Button color="peach" onclick={onSmile}>:)</Button>
+							</div>
+						{/if}
+						{#if generalOn}
+							<!-- all hidden to start, it gets dropped in. a bit of room underneath for the last rope's pegs -->
+							<section bind:this={generalEl} class="relative flex flex-col gap-4 pt-12 pb-3">
+								<canvas
+									bind:this={ropesEl}
+									class="pointer-events-none absolute -top-16 -left-24 h-[calc(100%+8rem)] w-[calc(100%+12rem)]"
+								></canvas>
+								<p><span data-word="general" class="inline-block opacity-0">In general:</span></p>
+								<div class="flex justify-around">
+									<div class="flex flex-col items-center gap-3">
+										<p
+											data-word="ka"
+											class="flex items-center gap-3 text-3xl opacity-0"
+										>
+											<span class="text-red">K<sub>a</sub></span> =
+											<Fraction>
+												{#snippet top()}{@html chem('[H+]')}<sup>2</sup>{/snippet}
+												{#snippet bottom()}[acid]<sub>0</sub> − {@html chem('[H+]')}{/snippet}
+											</Fraction>
+										</p>
+										<p data-word="paren-ka" class="text-xl opacity-0">
+											({@html chem('[H+]')} at eq and initial [acid])
+										</p>
+									</div>
+									<div class="flex flex-col items-center gap-3">
+										<p
+											data-word="kb"
+											class="flex items-center gap-3 text-3xl opacity-0"
+										>
+											<span class="text-blue">K<sub>b</sub></span> =
+											<Fraction>
+												{#snippet top()}{@html chem('[OH-]')}<sup>2</sup>{/snippet}
+												{#snippet bottom()}[base]<sub>0</sub> − {@html chem('[OH-]')}{/snippet}
+											</Fraction>
+										</p>
+										<p data-word="paren-kb" class="text-xl opacity-0">
+											({@html chem('[OH-]')} at eq and initial [base])
+										</p>
+									</div>
+								</div>
+							</section>
+						{/if}
+						{#if solved >= 3 && !busy}
+							<div class="flex justify-center gap-6">
+								<button onclick={play} class="text-sm text-black/40 underline">debug</button>
+								{#if generalOn}
+									<button onclick={() => playGeneral()} class="text-sm text-black/40 underline"
+										>debug 2</button
+									>
+									<button
+										onclick={() => playGeneral(true)}
+										class="text-sm text-black/40 underline">record erase</button
+									>
+								{/if}
+							</div>
+						{/if}
 					</section>
 				{/if}
 			</div>
@@ -500,17 +813,37 @@
 	</div>
 </div>
 
-<!-- the spotlight: a see-through oval with a huge dark shadow round it, soft on the inside edge.
- shadows dont catch clicks so the box in the light still works -->
-{#if light.a > 0.01}
+<!-- show solution props, fixed so they can come from off screen. the solution animation moves them -->
+<img
+	bind:this={hammerEl}
+	src={hammer}
+	alt=""
+	style="visibility: hidden"
+	class="pointer-events-none fixed top-0 left-0 z-50 [image-rendering:pixelated]"
+/>
+<img
+	bind:this={pencilEl}
+	src={pencil}
+	alt=""
+	style="visibility: hidden"
+	class="pointer-events-none fixed top-0 left-0 z-50 [image-rendering:pixelated]"
+/>
+<img
+	bind:this={magnetEl}
+	src={magnet}
+	alt=""
+	style="visibility: hidden"
+	class="pointer-events-none fixed z-50 [image-rendering:pixelated]"
+/>
+
+<!-- the spotlights: dark layer, masked so the holes show through. pointer-events-none so the box in
+ the light still works -->
+{#if a > 0.01}
 	<div
-		class="pointer-events-none fixed z-40 rounded-[50%]"
-		style:left="{light.x - light.w / 2}px"
-		style:top="{light.y - light.h / 2}px"
-		style:width="{light.w}px"
-		style:height="{light.h}px"
-		style:box-shadow="0 0 0 300vmax rgb(17 17 27 / {0.8 * light.a}), inset 0 0 40px 26px rgb(17 17 27 / {0.8 *
-			light.a})"
+		class="pointer-events-none fixed inset-0 z-40"
+		style:background-color="rgb(10 10 16 / {0.75 * a})"
+		style:mask-image={mask}
+		style:mask-composite="intersect"
 	></div>
 {/if}
 
@@ -519,38 +852,40 @@
 	<button class="fixed inset-0 z-40 cursor-pointer" aria-label="next" onclick={next}></button>
 {/if}
 
-{#if stage === 1 || stage === 2}
+{#if caption}
+	<!-- goes from white to black as the dark fades, so the last line still reads -->
 	<div
-		transition:fade={{ duration: 300 }}
-		class="pointer-events-none fixed left-1/2 z-50 flex w-[min(60rem,90vw)] -translate-x-1/2 flex-col items-center gap-2 rounded-3xl bg-[rgb(17_17_27/0.6)] px-8 py-4 text-center text-white backdrop-blur-sm {low
-			? 'top-[12%]'
-			: 'bottom-[12%]'}"
+		transition:fade={{ duration: 400 }}
+		class="caption pointer-events-none fixed bottom-[3%] left-1/2 z-50 flex w-[min(56rem,90vw)] -translate-x-1/2 flex-col items-center gap-4 text-center"
+		style:color="color-mix(in oklab, white {a * 100}%, var(--color-black))"
 	>
-		<p
-			class="text-3xl leading-snug font-bold [text-shadow:0_2px_12px_rgb(0_0_0/0.6)] short:text-2xl"
-		>
-			{@html shown}<span class="caret">|</span>
-		</p>
+		<!-- the whole line's there from the start (invisible) so nothing shifts when the next bit shows -->
+		{#key stage === 2 ? first : -1}
+			<p in:fade={{ duration: 300 }} class="text-4xl leading-snug font-semibold">
+				{#each parts as part, i (i)}
+					<span
+						class="transition-opacity duration-500 {stage !== 2 || first + i <= line
+							? ''
+							: 'opacity-0'}">{@html shown(part)}</span
+					>{' '}
+				{/each}
+			</p>
+		{/key}
 		{#if stage === 1}
 			<button
 				onclick={() => idk([target!])}
-				class="pointer-events-auto text-xl text-white/80 underline underline-offset-4 hover:text-white"
-				>idk</button
+				class="pointer-events-auto text-xl text-blue underline underline-offset-4">idk</button
 			>
-		{:else}
-			<p class="text-lg text-white/50">click to skip</p>
+		{:else if stage === 2}
+			<p class="text-xl underline underline-offset-4 opacity-70">click to skip</p>
 		{/if}
 	</div>
 {/if}
 
 <style>
-	.caret {
-		font-weight: 400;
-		animation: blink 1s step-end infinite;
-	}
-	@keyframes blink {
-		50% {
-			opacity: 0;
-		}
+	/* charges go the caption colour, not black */
+	.caption :global(.charge) {
+		color: inherit;
+		text-shadow: none;
 	}
 </style>

@@ -89,8 +89,7 @@ const BACK = 0.34;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const smooth = (v: number) => v * v * (3 - 2 * v);
 // goes towards want but at most rate per sec, so fast scrolling still plays it out
-const toward = (v: number, want: number, rate: number) =>
-	v + clamp(want - v, -rate, rate);
+const toward = (v: number, want: number, rate: number) => v + clamp(want - v, -rate, rate);
 
 function kind(m: Mol): Kind {
 	const hs = m.atoms.filter((a) => a.el === 'H').length;
@@ -212,12 +211,20 @@ export function createDive(canvas: HTMLCanvasElement) {
 		ctx.font = `700 ${size}px ${font}`;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
-		ctx.lineJoin = 'round';
-		ctx.lineWidth = size * 0.25;
-		ctx.strokeStyle = css(mix(color('yellow-light'), white, 0.45));
-		ctx.strokeText(charge[k], x + right + 2 * S, y + top + 6 * S);
+		// round lemon halo behind it, same as Charge.svelte
+		const glow = mix(color('yellow-light'), [245, 230, 99], 0.5);
+		const cx = x + right + 2 * S;
+		const cy = y + top + 6 * S;
+		const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.9);
+		halo.addColorStop(0, css(glow, 1));
+		halo.addColorStop(0.5, css(glow, 0.8));
+		halo.addColorStop(1, css(glow, 0));
+		ctx.fillStyle = halo;
+		ctx.beginPath();
+		ctx.arc(cx, cy, size * 0.9, 0, Math.PI * 2);
+		ctx.fill();
 		ctx.fillStyle = 'black';
-		ctx.fillText(charge[k], x + right + 2 * S, y + top + 6 * S);
+		ctx.fillText(charge[k], cx, cy);
 	}
 
 	// right side is for the nav
@@ -410,7 +417,12 @@ export function createDive(canvas: HTMLCanvasElement) {
 				sitting = false;
 				hop(d.m, mate!, 'fwd');
 			}
-		} else if (k === 'cl' && view.hero < 1 && !d.m.busy && !drops.some((o) => o !== d && o.inside)) {
+		} else if (
+			k === 'cl' &&
+			view.hero < 1 &&
+			!d.m.busy &&
+			!drops.some((o) => o !== d && o.inside)
+		) {
 			// only takes it back once the rest are all out
 			const h = nearest(d.m, 'h3o');
 			if (!h) return;
@@ -421,7 +433,10 @@ export function createDive(canvas: HTMLCanvasElement) {
 
 	// free water about 150 away, on the side its H is pointing
 	function partner(m: Mol) {
-		const h = toWorld(m, m.atoms.find((a) => a.el === 'H')!);
+		const h = toWorld(
+			m,
+			m.atoms.find((a) => a.el === 'H')!
+		);
 		const aim = Math.atan2(h.y - m.y, h.x - m.x);
 		let best: Mol | null = null;
 		let low = Infinity;
@@ -435,8 +450,7 @@ export function createDive(canvas: HTMLCanvasElement) {
 	}
 
 	// hero still doing its thing
-	const heroOn = () =>
-		!!hero?.inside && (kind(hero.m) === 'hcl' || hops.some((h) => h.scrub));
+	const heroOn = () => !!hero?.inside && (kind(hero.m) === 'hcl' || hops.some((h) => h.scrub));
 	// its H has landed on the water, the rest can go now
 	const heroDone = () => !!hero?.inside && kind(hero.m) === 'cl' && !hops.some((h) => h.scrub);
 
@@ -654,9 +668,7 @@ export function createDive(canvas: HTMLCanvasElement) {
 		},
 		// how many hcl have given their H away, 0 -> 1
 		donated: () =>
-			drops.length
-				? drops.filter((d) => kind(d.m) === 'cl' && !d.m.busy).length / drops.length
-				: 0,
+			drops.length ? drops.filter((d) => kind(d.m) === 'cl' && !d.m.busy).length / drops.length : 0,
 		frame(dt: number, view: View) {
 			if (!W) return;
 			step(dt, view);

@@ -1,8 +1,5 @@
 @import 'tailwindcss';
 
-/* short: for laptop screens = below 800px tall */
-@custom-variant short (@media (max-height: 800px));
-
 /* Catppuccin latte*/
 @theme static {
 	--font-sans: 'Cascadia Code Variable', monospace;
@@ -63,6 +60,7 @@
 	--color-red-dark: #930a28;
 	--color-maroon-dark: #a1303a;
 	--color-peach-dark: #b24608;
+	--color-peach-deep: oklch(from #fe640b calc(l - 0.05) c h); /* darker but still bright, no brown */
 	--color-yellow-dark: #9c6314;
 	--color-green-dark: #2d701e;
 	--color-teal-dark: #10666b;
@@ -73,7 +71,10 @@
 }
 
 @layer base {
+	/* everything is in rem, so this scales the whole site with the window. full size at about
+	 1920x940 of page (laptop at scale 1), so at scale 1.33 its the same size on the screen as at 1 */
 	html {
+		font-size: min(16px, 100vw / 120, 100vh / 58.75);
 		scrollbar-color: var(--color-surface1) transparent;
 	}
 	body {
@@ -81,9 +82,58 @@
 	}
 }
 
-/* charges in text (same as molecule one) black w/ soft yellow glow */
+/* charges in text, same colour as the text around it. soft lemon glow, big blur + faint so it's a halo not an outline */
 .charge {
-	color: black;
+	color: inherit;
 	font-weight: 700;
-	text-shadow: 0 0 4px color-mix(in oklab, var(--color-yellow-light) 70%, transparent);
+	/* yellow-light nudged halfway to lemon */
+	--glow: color-mix(in oklab, var(--color-yellow-light), #f5e663);
+	text-shadow:
+		0 0 0.3em color-mix(in oklab, var(--glow) 50%, transparent),
+		0 0 0.6em color-mix(in oklab, var(--glow) 25%, transparent);
+}
+/* no glow on coloured text, the colour already makes it stand out.
+ ^= / leading space so hover:text-blue etc don't count */
+:where(
+		[class^='text-red'],
+		[class*=' text-red'],
+		[class^='text-blue'],
+		[class*=' text-blue'],
+		[class^='text-green'],
+		[class*=' text-green'],
+		[class^='text-teal'],
+		[class*=' text-teal'],
+		[class^='text-peach'],
+		[class*=' text-peach'],
+		[class^='text-maroon'],
+		[class*=' text-maroon'],
+		[class^='text-sapphire'],
+		[class*=' text-sapphire'],
+		[class^='text-sky'],
+		[class*=' text-sky'],
+		[class^='text-mauve'],
+		[class*=' text-mauve'],
+		[class^='text-pink'],
+		[class*=' text-pink'],
+		[class^='text-lavender'],
+		[class*=' text-lavender'],
+		[class^='text-yellow'],
+		[class*=' text-yellow'],
+		[class^='text-flamingo'],
+		[class*=' text-flamingo'],
+		[class^='text-rosewater'],
+		[class*=' text-rosewater']
+	)
+	.charge {
+	text-shadow: none;
+}
+
+/* our own typing cursor, google docs ish: on ~half a second, off ~half a second */
+.blink {
+	animation: blink 1.06s step-end infinite;
+}
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
 }

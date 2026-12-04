@@ -44,6 +44,9 @@
 		[...acids, ...bases].map((box) => [box.name, makeParticles()])
 	);
 	const target = 30; // about how many per box
+	// grid size per box, picked once so the "how come?" slide just squeezes the grid instead of
+	// reshuffling particles into new cells every frame (that was the teleporting). redone on window resize
+	let grids: Record<string, { cols: number; rows: number }> = {};
 
 	// how far through releasing (0 -> 1) per box, by name. quintOut = shoots off fast then settles slowly, 2.2s total
 	const release = Object.fromEntries(
@@ -99,8 +102,13 @@
 			const w = width - 2 * pad;
 			const d = height - water - 2 * pad;
 			// whole rows only, so there's no empty corner
-			const cols = Math.max(1, Math.round(Math.sqrt((target * w) / d)));
-			const rows = Math.max(1, Math.round(target / cols));
+			// only once the box has a real size, or a squashed first frame gets stuck
+			if (!grids[box.name] && w > 0 && d > 0) {
+				const cols = Math.max(1, Math.round(Math.sqrt((target * w) / d)));
+				grids[box.name] = { cols, rows: Math.max(1, Math.round(target / cols)) };
+			}
+			if (!grids[box.name]) return;
+			const { cols, rows } = grids[box.name];
 			particles[box.name].slice(0, cols * rows).forEach((p, i) => {
 				const go = box.strong || p.weakReacts ? t : 0;
 				const cos = Math.cos(p.angle);
@@ -121,7 +129,10 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (why = false)} />
+<svelte:window
+	onkeydown={(e) => e.key === 'Escape' && (why = false)}
+	onresize={() => (grids = {})}
+/>
 
 {#snippet water(box: Box)}
 	<div
@@ -139,7 +150,7 @@
 			draw={particlesFor(box)}
 		/>
 		<p
-			class="absolute inset-x-0 top-3 text-xl font-bold short:top-2 short:text-lg {box.name.endsWith(
+			class="absolute inset-x-0 top-3 text-xl font-bold {box.name.endsWith(
 				'acid'
 			)
 				? 'text-red'
@@ -150,25 +161,24 @@
 	</div>
 {/snippet}
 
-<!-- on short screens it pokes 1.5rem into main's padding above + below, more room for the water -->
-<div class="flex h-full w-full short:h-[calc(100%+3rem)]">
+<div class="flex h-full w-full">
 	<div
-		class="mx-auto flex h-full w-full max-w-[90rem] min-w-0 flex-col gap-6 py-2 text-center text-black short:max-w-[78rem] short:gap-3"
+		class="mx-auto flex h-full w-full max-w-[90rem] min-w-0 flex-col gap-6 py-2 text-center text-black"
 	>
-		<div class="grid min-h-0 flex-1 grid-cols-2 gap-x-10 short:gap-x-8">
+		<div class="grid min-h-0 flex-1 grid-cols-2 gap-x-10">
 			<!-- acids: name, definition right under it, then strong + weak -->
-			<div class="flex min-h-0 flex-col gap-5 short:gap-4">
+			<div class="flex min-h-0 flex-col gap-5">
 				<div>
-					<p class="text-2xl font-bold text-red short:text-xl">Strong acid</p>
-					<p class="text-xl short:text-lg">100% of the molecules give a proton to water</p>
+					<p class="text-2xl font-bold text-red">Strong acid</p>
+					<p class="text-xl">100% of the molecules give a proton to water</p>
 				</div>
 				{#each acids as box (box.name)}{@render water(box)}{/each}
 			</div>
 			<!-- bases -->
-			<div class="flex min-h-0 flex-col gap-5 short:gap-4">
+			<div class="flex min-h-0 flex-col gap-5">
 				<div>
-					<p class="text-2xl font-bold text-blue short:text-xl">Strong base</p>
-					<p class="text-xl short:text-lg">
+					<p class="text-2xl font-bold text-blue">Strong base</p>
+					<p class="text-xl">
 						{@html chem('100% of the molecules produce OH-')}
 						<span class="ml-1 whitespace-nowrap"
 							>(<button onclick={() => (why = !why)} class="text-blue underline underline-offset-4"
@@ -182,25 +192,23 @@
 		</div>
 
 		<!-- hint on the same line, saves a row -->
-		<p class="text-xl text-subtext0 short:text-lg">
+		<p class="text-xl text-subtext0">
 			Weak acids and bases only partly convert
-			{#if !hovered}<span out:fade class="ml-3 text-[1rem] short:text-sm"
-					>(hover over the boxes)</span
-				>{/if}
+			{#if !hovered}<span out:fade class="ml-3 text-[1rem]">(hover)</span>{/if}
 		</p>
 	</div>
 
 	<!-- how come? slides in from the right and pushes the boxes over, so nothing gets covered -->
 	<aside
 		class="shrink-0 overflow-hidden transition-[width] duration-500 ease-out {why
-			? 'w-[32rem] short:w-[28rem]'
+			? 'w-[32rem]'
 			: 'w-0'}"
 	>
 		<div
-			class="ml-8 flex h-full w-[30rem] flex-col gap-3 overflow-y-auto border-l-3 border-black/15 py-2 pr-2 pl-7 text-left text-lg leading-relaxed text-black short:w-[26rem] short:pl-5 short:text-[1rem]"
+			class="ml-8 flex h-full w-[30rem] flex-col gap-3 overflow-y-auto border-l-3 border-black/15 py-2 pr-2 pl-7 text-left text-lg leading-relaxed text-black"
 		>
 			<div class="flex items-start justify-between gap-4">
-				<p class="text-2xl font-bold text-blue short:text-xl">
+				<p class="text-2xl font-bold text-blue">
 					{@html chem('Don’t bases accept H+?')}
 				</p>
 				<button onclick={() => (why = false)} aria-label="close" class="text-2xl text-subtext0"
@@ -210,7 +218,7 @@
 			<p>Sort of:</p>
 			<p>
 				{@html chem(
-					'Even though that\'s the bronsted lowry def, this def of all the molecules producing OH still fits it. <br> There are two types of strong bases:'
+					"Even though that's the bronsted lowry def, this def of all the molecules producing OH still fits it. <br> There are two types of strong bases:"
 				)}
 			</p>
 
@@ -231,10 +239,7 @@
 				)}
 			</p>
 
-
-			<p>
-
-			</p>
+			<p></p>
 			<p>This definition includes both #1 and #2</p>
 
 			<p class="font-bold">Why don’t acids have two ways?</p>

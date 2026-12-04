@@ -148,7 +148,7 @@
 
 		<!-- fixed width boxes so nothing shifts. a correct answer just locks + loses its border.
 		 locked boxes stay contenteditable and just block typing: turning it off while focused makes firefox drop focus -->
-		<div class="flex items-center gap-3 text-3xl short:text-2xl">
+		<div class="flex items-center gap-3 text-3xl">
 			{#each p.species as _, j (j)}
 				{#if j === 1 || j === 3}<span>+</span>{/if}
 				{#if j === 2}<Arrow reversible class="w-12" />{/if}
@@ -178,7 +178,7 @@
 							check(p, j);
 						}}
 						spellcheck="false"
-						class="peer h-[1.5em] w-24 overflow-hidden rounded-md border-2 border-dashed text-center leading-[1.4em] whitespace-nowrap caret-transparent transition-colors outline-none short:w-20 {p
+						class="peer h-[1.5em] w-24 overflow-hidden rounded-md border-2 border-dashed text-center leading-[1.4em] whitespace-nowrap caret-transparent transition-colors outline-none {p
 							.answers[j]
 							? 'border-transparent'
 							: 'border-subtext0 focus:border-black/50'}"
@@ -210,7 +210,7 @@
 		{:else}
 			<!-- K fades in once the reaction is built -->
 			<div in:fade={{ duration: 800, delay: 300 }} class="flex flex-col items-center gap-2">
-				<div class="rounded-xl border-3 px-7 py-4 text-3xl short:text-2xl {p.border}">
+				<div class="rounded-xl border-3 px-7 py-4 text-3xl {p.border}">
 					<b class={p.text}>K<sub>{p.k}</sub></b> =
 					<Fraction>
 						{#snippet top()}{@html chem(`[${p.species[2]}][${p.species[3]}]`)}{/snippet}
@@ -224,18 +224,18 @@
 
 <div
 	bind:this={scroller}
-	class="h-full w-full [scrollbar-gutter:stable] overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-6"
+	class="h-full w-full [scrollbar-gutter:stable] overflow-y-auto pt-4 pb-6"
 >
 	<div
 		bind:this={content}
-		class="mx-auto flex max-w-7xl flex-col gap-10 text-2xl text-black short:gap-8 short:text-xl"
+		class="mx-auto flex max-w-7xl flex-col gap-10 text-2xl text-black"
 	>
 		<p class="mx-auto max-w-5xl">
 			We can quantify how strong an acid is with the equilibrium constant:
 		</p>
 
 		<!-- acid starts in the middle (pushed right half a column + half the gap) then slides left -->
-		<div class="grid grid-cols-2 gap-x-(--gap) gap-y-2 [--gap:4rem] short:[--gap:2.5rem]">
+		<div class="grid grid-cols-2 gap-x-(--gap) gap-y-2 [--gap:4rem]">
 			<div
 				class="transition-transform duration-700 ease-in-out"
 				style:transform={split ? 'none' : 'translateX(calc(50% + var(--gap) / 2))'}
@@ -308,14 +308,5 @@
 		gap: 0.25rem;
 		font-size: 1.15em;
 		padding: 0.75rem 2.5rem;
-	}
-	/* google docs ish: on ~half a second, off ~half a second */
-	.blink {
-		animation: blink 1.06s step-end infinite;
-	}
-	@keyframes blink {
-		50% {
-			opacity: 0;
-		}
 	}
 </style>

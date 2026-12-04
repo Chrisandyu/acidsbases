@@ -11,14 +11,12 @@
 	// fades in at step n
 	const at = (n: number) => (step >= n ? 'opacity-100' : 'opacity-0');
 
-	// next step + scroll it into view
+	// next step, then scroll down to it
 	let root = $state<HTMLDivElement>();
 	async function next() {
 		step++;
 		await tick();
-		root
-			.querySelector(`[data-step="${step}"]`)
-			?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+		root.scrollTo({ top: root.scrollHeight, behavior: 'smooth' });
 	}
 </script>
 
@@ -50,11 +48,11 @@
 {/snippet}
 
 <div bind:this={root} class="proof h-full w-full overflow-y-auto pt-4 pb-6">
-	<div class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl text-black short:gap-7 short:text-xl">
+	<div class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl text-black">
 		<!-- what we want -->
 		<div class="flex flex-col gap-3">
 			<p>Prove: <span class="text-subtext0">(try to do it yourself!)</span></p>
-			<div class="flex flex-col gap-2 pl-8 text-3xl font-bold short:text-2xl">
+			<div class="flex flex-col gap-2 pl-8 text-3xl font-bold">
 				<p>{@render Ka()} × {@render Kb()} = K<sub>w</sub></p>
 				<p>
 					<span class="text-red">pK<sub>a</sub></span> +
@@ -68,9 +66,9 @@
 
 		<!-- 1: hcn is the acid, cn- is its conjugate base. hidden till they try it -->
 		{#if step >= 1}
-			<div in:fade={{ duration: 500 }} data-step="1" class="flex flex-col gap-5">
+			<div in:fade={{ duration: 500 }} class="flex flex-col gap-5">
 				<p class="mb-4">{@html chem('Ex: HCN + its conjugate base CN-')}</p>
-				<div class="grid grid-cols-2 gap-x-16 gap-y-6 text-3xl short:text-2xl">
+				<div class="grid grid-cols-2 gap-x-16 gap-y-6 text-3xl">
 					{@render reaction('HCN + H2O', 'H3O+ + CN-')}
 					{@render reaction('CN- + H2O', 'HCN + OH-')}
 					{@render k(Ka, '[H3O+][CN-]', '[HCN]')}
@@ -81,7 +79,7 @@
 			<!-- multiply comes in with it. the [HA] and [A-] cancel at step 2 -->
 			<div in:fade={{ duration: 500 }} class="flex flex-col gap-5">
 				<p>Multiply them:</p>
-				<p class="text-center text-3xl short:text-2xl {step >= 2 ? 'cancel' : ''}">
+				<p class="text-center text-3xl {step >= 2 ? 'cancel' : ''}">
 					{@render Ka()} × {@render Kb()} =
 					<Fraction>
 						{#snippet top()}{@html chem('[H3O+]<s>[CN-]</s>')}{/snippet}
@@ -92,7 +90,7 @@
 						{#snippet top()}{@html chem('<s>[HCN]</s>[OH-]')}{/snippet}
 						{#snippet bottom()}{@html chem('<s>[CN-]</s>')}{/snippet}
 					</Fraction>
-					<span data-step="2" class="transition-opacity duration-500 {at(2)}">
+					<span class="transition-opacity duration-500 {at(2)}">
 						=
 						{@html chem('[H3O+][OH-]')}
 						= <b>K<sub>w</sub></b>
@@ -103,9 +101,9 @@
 
 		<!-- 3: -log both sides -->
 		{#if step >= 3}
-			<div in:fade={{ duration: 500 }} data-step="3" class="flex flex-col gap-5">
+			<div in:fade={{ duration: 500 }} class="flex flex-col gap-5">
 				<p>−log both sides:</p>
-				<div class="flex flex-col items-center gap-3 text-3xl short:text-2xl">
+				<div class="flex flex-col items-center gap-3 text-3xl">
 					<p>−log({@render Ka()} × {@render Kb()}) = −log K<sub>w</sub></p>
 					<p>−log {@render Ka()} + (−log {@render Kb()}) = −log K<sub>w</sub></p>
 					<p class="mt-2 font-bold">

@@ -117,16 +117,16 @@
 <BeakerPour {beaker} fill={fills[dilutions]} pH={shownPH.current} />
 
 <!-- WATER -->
-<div class="relative z-10 flex h-full w-full gap-12 short:gap-8">
+<div class="relative z-10 flex h-full w-full gap-6">
 	<!--fixed width-->
-	<div class="flex w-[30rem] shrink-0 flex-col items-center gap-4 short:w-[22rem] short:gap-2">
+	<div class="flex w-[30rem] shrink-0 flex-col items-center gap-4">
 		<!-- mol / volume = concentration-->
-		<div class="flex items-center gap-3 text-xl text-black short:text-lg">
+		<div class="flex items-center gap-3 text-xl text-black">
 			<span class="flex flex-col items-center leading-tight">
 				<span>{@html chem(`${mol} mol H3O+`)}</span>
 				<span class="border-t-2 border-black px-1">
 					{#key litres}
-						<b in:fade>{litres.toLocaleString()} L</b>
+						<span in:fade>{litres.toLocaleString()} L</span>
 					{/key}
 					water
 				</span>
@@ -136,12 +136,12 @@
 		</div>
 
 		<!-- beaker w/btn (vibecoded mess fix later) -->
-		<div class="flex flex-col items-center gap-3 short:gap-2">
+		<div class="flex flex-col items-center gap-3">
 			<!-- black glass -->
 			<svg
 				bind:this={beaker}
 				viewBox="0 0 160 190"
-				class="w-64 short:w-28"
+				class="w-64"
 				role="img"
 				aria-label="beaker, pH {pH}"
 			>
@@ -153,7 +153,15 @@
 					stroke-linecap="round"
 					stroke-linejoin="round"
 				/>
-				<text x="80" y="140" text-anchor="middle" font-size="22" font-weight="800" fill="black">
+				<text
+					x="80"
+					y="140"
+					text-anchor="middle"
+					font-size="22"
+					font-weight="800"
+					fill="black"
+					class="select-none"
+				>
 					pH {Number(pH.toFixed(2))}
 				</text>
 			</svg>
@@ -164,14 +172,14 @@
 		</div>
 
 		<!-- table! -->
-		<table class="mt-4 text-3xl short:mt-2 short:text-lg">
+		<table class="mt-4 text-3xl">
 			<colgroup>
 				<col style:width="calc(9ch + 2rem)" />
 				<col style:width="calc(7ch + 2rem)" />
 				<col style:width="calc(4ch + 2rem)" />
 			</colgroup>
 			<thead>
-				<tr class="text-left text-xl whitespace-nowrap text-black short:text-lg">
+				<tr class="text-left text-xl whitespace-nowrap text-black">
 					<th class="px-4 pb-1 font-normal">{@html chem('[H3O+] (M)')}</th>
 					<th class="px-4 pb-1 font-normal">power of 10</th>
 					<th class="px-4 pb-1 font-normal">pH</th>
@@ -206,7 +214,7 @@
 	<!-- pb so the btn not cut off -->
 	<div
 		bind:this={scroller}
-		class="min-w-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pr-2 pb-6 text-2xl leading-relaxed text-black short:text-lg"
+		class="min-w-0 flex-1 overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pr-2 pb-6 text-2xl leading-relaxed text-black"
 	>
 		<div bind:this={content} class="flex flex-col gap-3">
 			<p>
@@ -245,8 +253,8 @@
 			<!-- naming it + log -->
 			{#if solved('times')}
 				<div in:fade class="flex flex-col gap-3">
-					<p class="text-3xl short:text-2xl">{@html chem('<b>pH = −log[H3O+]</b>')}</p>
-					<p class="text-lg text-subtext0 short:text-[1rem]">
+					<p class="text-3xl">{@html chem('<b>pH = −log[H3O+]</b>')}</p>
+					<p class="text-lg text-subtext0">
 						{@html chem('[H3O+] is usually abbreviated as [H+]')}
 					</p>
 					<!--<br>pH is really −log([H3O+] / 1 M), because you can’t take the log of something with units. -->

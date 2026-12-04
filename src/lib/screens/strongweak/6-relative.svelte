@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { fade, fly } from 'svelte/transition';
 	import Arrow from '$lib/components/Arrow.svelte';
 	import { chem } from '$lib/chem';
@@ -37,10 +38,18 @@
 	const picks = $state<(Side | null)[]>(reactions.map(() => null));
 	const wrong = $state<(Side | null)[]>(reactions.map(() => null));
 
-	function pick(i: number, side: Side) {
+	// all 3 right = show the why button
+	const allDone = $derived(picks.every((p) => p !== null));
+
+	let root: HTMLDivElement;
+
+	async function pick(i: number, side: Side) {
 		if (picks[i]) return;
 		if (side === reactions[i].wins) picks[i] = side;
 		else wrong[i] = side;
+		// scroll down to whatever just showed up
+		await tick();
+		root.scrollTo({ top: root.scrollHeight, behavior: 'smooth' });
 	}
 
 	let popup = $state(false);
@@ -52,11 +61,12 @@
 	{@const weaker = side === reactions[i].wins}
 	<span class="relative">
 		{@html chem(s)}
-		<!-- labels show up once they get it right. absolute so they dont push the + around -->
+		<!-- labels show up once they get it right. absolute so they dont push the + around, and not
+		 part of the hover so only the text itself is -->
 		<span
-			class="absolute top-full left-1/2 flex -translate-x-1/2 flex-col items-center text-[0.875rem] leading-tight font-normal transition-opacity duration-500 {weaker
-				? 'text-teal'
-				: 'text-black/70'} {picks[i] ? 'opacity-100' : 'opacity-0'}"
+			class="pointer-events-none absolute top-full left-1/2 flex -translate-x-1/2 flex-col items-center text-[1rem] leading-tight transition-opacity duration-500 {weaker
+				? 'text-sapphire'
+				: 'text-black/60'} {picks[i] ? 'opacity-100' : 'opacity-0'}"
 		>
 			<!-- two lines so neighbours dont run into each other -->
 			<span>{weaker ? 'weaker' : 'stronger'}</span>
@@ -71,16 +81,15 @@
 	<button
 		onclick={() => pick(i, which)}
 		disabled={done}
-		class="flex items-baseline gap-2 rounded-xl px-3 py-1 transition-[color,opacity,background-color] duration-150 {which ===
-		'left'
+		class="flex items-baseline gap-4 leading-tight {which === 'left'
 			? 'justify-self-end'
 			: 'justify-self-start'} {done
 			? r.wins === which
-				? 'font-bold'
-				: 'opacity-60'
+				? 'text-sapphire'
+				: ''
 			: wrong[i] === which
 				? 'text-red'
-				: 'hover:bg-black/8'}"
+				: 'cursor-pointer hover:text-sapphire'}"
 	>
 		{@render species(i, which, 0, r[which][0])}
 		<span>+</span>
@@ -89,14 +98,15 @@
 {/snippet}
 
 <div
+	bind:this={root}
 	class="h-full w-full overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-6"
 >
 	<div
-		class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl leading-relaxed text-black short:gap-7 short:text-xl"
+		class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl leading-relaxed text-black"
 	>
 		<!-- follows from ka x kb = kw -->
 		<section class="flex flex-col items-center gap-3 text-center">
-			<p class="max-w-10xl text-2xl font-bold short:text-2xl">
+			<p class="max-w-10xl text-2xl font-bold">
 				The conjugate base of a strong acid is a weak base + vice versa
 			</p>
 			<p>
@@ -110,19 +120,19 @@
 				You can always predict the direction of any acid/base reaction with this rule:<br />
 				Equilibrium always favours the side with the <b>weaker</b> acid and base
 			</p>
-			<p class="flex items-center gap-4 text-3xl short:text-2xl">
+			<p class="flex items-center gap-4 text-3xl">
 				stronger acid + stronger base
 				<Arrow reversible class="w-14" />
-				<b class="text-teal">weaker acid + weaker base</b>
+				<b class="text-sapphire">weaker acid + weaker base</b>
 			</p>
 		</section>
 
 		<hr class="rounded-full border-t-3 border-text" />
 
-		<!-- they click the side it favours. same 3 columns for every row so the arrows line up -->
-		<section class="flex flex-col items-center gap-6 short:gap-4">
-			<p>Which side will be favoured?</p>
-			<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 text-3xl short:text-2xl">
+		<!-- they click the side it favours. winner changes colour, no bold so nothing jumps. same 3 columns for every row so the arrows line up -->
+		<section class="flex flex-col items-center gap-6">
+			<p>Which side will there be more of at eq?</p>
+			<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 text-3xl">
 				{#each reactions as r, i (i)}
 					<!-- next one shows up once they get the one before -->
 					{#if i === 0 || picks[i - 1]}
@@ -133,10 +143,10 @@
 							{@render side(i, 'right')}
 							<!-- room for the labels only once they're there, so nope sits right under -->
 							<p
-								class="col-span-3 mb-3 min-h-8 text-center text-xl text-black/75 short:mb-2 {picks[
+								class="col-span-3 mb-3 min-h-8 text-center text-xl text-black/75 {picks[
 									i
 								]
-									? 'mt-12 short:mt-11'
+									? 'mt-12'
 									: 'mt-1'}"
 							>
 								{#if picks[i]}
@@ -149,12 +159,16 @@
 					{/if}
 				{/each}
 			</div>
-			<button
-				onclick={() => (popup = true)}
-				class="text-xl text-blue underline underline-offset-4 hover:text-blue-dark"
-			>
-				why is stronger acid + weaker base → weaker acid + stronger base not possible?
-			</button>
+			<!-- only once theyve done all 3 -->
+			{#if allDone}
+				<button
+					in:fade={{ duration: 500 }}
+					onclick={() => (popup = true)}
+					class="text-xl text-sapphire underline underline-offset-4 hover:text-sapphire-dark"
+				>
+					why is stronger acid + weaker base → weaker acid + stronger base not possible?
+				</button>
+			{/if}
 		</section>
 	</div>
 </div>
@@ -169,51 +183,39 @@
 	></button>
 	<div
 		transition:fly={{ y: -300, duration: 400 }}
-		class="fixed top-6 left-1/2 z-40 flex w-[min(56rem,90vw)] -translate-x-1/2 flex-col gap-5 rounded-2xl border-3 border-black/60 bg-[color-mix(in_oklab,var(--color-peach)_30%,var(--color-base))] px-10 py-7 text-xl leading-relaxed text-black shadow-xl"
+		class="fixed top-6 left-1/2 z-40 flex w-[min(56rem,90vw)] -translate-x-1/2 flex-col gap-5 rounded-2xl bg-rosewater-light px-10 py-7 text-xl leading-relaxed text-black shadow-sm"
 	>
 		<button
 			onclick={() => (popup = false)}
-			class="absolute top-3 right-5 text-3xl text-black/50 hover:text-black"
+			class="absolute top-3 right-5 text-3xl text-black/60 hover:text-black"
 			aria-label="close">×</button
 		>
 		<!-- 7 fixed columns so the pair lines know where everything is (in rem, x16 for the svg) -->
-		<div class="relative mx-auto py-9 text-3xl">
-			<div class="grid grid-cols-[8rem_2rem_8rem_5rem_8rem_2rem_8rem] items-center text-center">
+		<!-- fixed heights too: 2.5rem top for red line, 3rem species, 1.5rem labels, 3rem for blue line = 160px -->
+		<div class="relative mx-auto pt-8 pb-5 text-3xl">
+			<div
+				class="grid grid-cols-[8rem_2rem_8rem_5rem_8rem_2rem_8rem] grid-rows-[3rem_1.5rem] items-center text-center"
+			>
 				<span>HA</span><span>+</span><span>B</span>
 				<span class="flex justify-center"><Arrow reversible class="w-14" /></span>
 				<span>{@html chem('A-')}</span><span>+</span><span>{@html chem('HB+')}</span>
+				<!-- pair numbers under each one -->
+				{#each ['acid 1', '', 'base 2', '', 'base 1', '', 'acid 2'] as label, k (k)}
+					<span class="text-[1rem] leading-6 text-black/70">{label}</span>
+				{/each}
 			</div>
-			<svg
-				viewBox="0 0 656 130"
-				preserveAspectRatio="none"
-				class="absolute inset-0 h-full w-full"
-				fill="none"
-				aria-hidden="true"
-			>
-				<path
-					d="M64 30 Q248 -8 432 30"
-					stroke="var(--color-red)"
-					stroke-width="3"
-					stroke-dasharray="7 7"
-				/>
-				<path
-					d="M224 100 Q408 138 592 100"
-					stroke="var(--color-blue)"
-					stroke-width="3"
-					stroke-dasharray="7 7"
-				/>
-			</svg>
 		</div>
 		<!-- their words -->
 		<p>
 			There are two acids and two bases. To clear up: stronger would mean the stronger of the two
-			acids
+			acids and vice-versa.
 		</p>
 		<p>
 			If the first acid is strong, its conjugate base on the other side must be weaker (the
 			conjugate base could not possibly be the one because that would mean that that first acid is
-			weaker by K<sub>a</sub> × K<sub>b</sub> = K<sub>w</sub>). Therefore the base on the left must
-			be the stronger base and it's conjugate acid must be the weaker acid.
+			weaker by <text class="text-red">K<sub>a</sub></text> × <span class="text-blue">K<sub>b</sub></span> = K<sub>w</sub>).
+			Therefore the base on the left must be the stronger base and it's conjugate acid must be the
+			weaker acid.
 		</p>
 	</div>
 {/if}

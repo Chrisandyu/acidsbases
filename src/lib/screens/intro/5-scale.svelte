@@ -106,21 +106,21 @@ snippet > component justifiable??
 		in:fade={{ duration: 600 }}
 		style:left="{at(t.pH)}%"
 		style:--c={phColor(t.pH)}
-		class="absolute flex w-24 -translate-x-1/2 items-center gap-1 select-none short:w-20 {t.up
-			? 'bottom-2 flex-col short:bottom-1'
-			: 'top-2 flex-col-reverse short:top-1'}"
+		class="absolute flex w-24 -translate-x-1/2 items-center gap-1 select-none {t.up
+			? 'bottom-2 flex-col'
+			: 'top-2 flex-col-reverse'}"
 	>
-		<span class="text-center text-[1rem] leading-tight text-black short:text-sm"
+		<span class="text-center text-[1rem] leading-tight text-black"
 			>{@html chem(t.name)}</span
 		>
 		<span
-			class="grid size-16 place-items-center rounded-full bg-[color-mix(in_oklab,var(--c)_35%,white)] text-3xl short:size-10 short:text-xl"
+			class="grid size-16 place-items-center rounded-full bg-[color-mix(in_oklab,var(--c)_35%,white)] text-3xl"
 		>
 			{#if t.img}
 				<img
 					src={t.icon}
 					alt=""
-					class="object-contain {t.small ? 'size-8 short:size-6' : 'size-10 short:size-7'}"
+					class="object-contain {t.small ? 'size-8' : 'size-10'}"
 				/>
 			{:else}
 			<!--emoji -->
@@ -130,11 +130,11 @@ snippet > component justifiable??
 	</button>
 {/snippet}
 
-<div class="flex h-full w-full flex-col items-center justify-center gap-6 short:gap-2">
+<div class="flex h-full w-full flex-col items-center justify-center gap-6">
 	<!-- pH label -->
 	<div
 		style:background-color={phColor(pH)}
-		class="w-44 rounded-2xl py-3 text-center text-4xl font-bold text-white tabular-nums shadow-sm short:w-32 short:py-1.5 short:text-2xl"
+		class="w-44 rounded-2xl py-3 text-center text-4xl font-bold text-white tabular-nums shadow-sm"
 	>
 	 <!--1 digit after deicmal -->
 		pH {pH.toFixed(1)}
@@ -142,15 +142,15 @@ snippet > component justifiable??
 
 	<div class="relative w-full">
 		<!-- icons above bar -->
-		<div class="relative h-32 short:h-20">
+		<div class="relative h-32">
 			{#each shown.filter((t) => t.up) as t (t.name)}
 				{@render thing(t)}
 			{/each}
 			<!-- acidic + basic on corners -->
-			<span class="absolute bottom-1 left-1 text-lg font-semibold text-red short:text-sm"
+			<span class="absolute bottom-1 left-1 text-lg font-semibold text-red"
 				>acidic</span
 			>
-			<span class="absolute right-1 bottom-1 text-lg font-semibold text-mauve short:text-sm"
+			<span class="absolute right-1 bottom-1 text-lg font-semibold text-mauve"
 				>basic</span
 			>
 		</div>
@@ -166,7 +166,7 @@ snippet > component justifiable??
 			}}
 			onpointermove={(e) => dragging &&  drag(e)}
 			onpointerup={() => (dragging = false)}
-			class="relative h-16 cursor-ew-resize touch-none select-none short:h-10"
+			class="relative h-16 cursor-ew-resize touch-none select-none"
 		>
 			<div class="absolute inset-0 overflow-hidden rounded-xl">
 				{#each blocks as n (n)}
@@ -176,7 +176,7 @@ snippet > component justifiable??
 						style:left="{at(n) - 50 / numBlocks}%"
 						style:width="{100 / numBlocks}%"
 						style:background-color={phColor(n)}
-						class="absolute inset-y-0 grid place-items-center text-3xl font-bold text-white short:text-xl"
+						class="absolute inset-y-0 grid place-items-center text-3xl font-bold text-white"
 					>
 						{String(n)}
 					</div>
@@ -191,7 +191,7 @@ snippet > component justifiable??
 		</div>
 
 		<!-- icons below the bar -->
-		<div class="relative h-32 short:h-20">
+		<div class="relative h-32">
 			{#each shown.filter((t) => !t.up) as t (t.name)}
 				{@render thing(t)}
 			{/each}
@@ -199,20 +199,20 @@ snippet > component justifiable??
 	</div>
 
 	<!-- H3O vs OH ratio  -->
-	<div class="mt-4 flex w-2/3 flex-col items-center gap-2 short:gap-1">
-		<div class="flex h-6 w-full overflow-hidden rounded-full short:h-4">
+	<div class="mt-4 flex w-2/3 flex-col items-center gap-2">
+		<div class="flex h-6 w-full overflow-hidden rounded-full">
 		    <!--ratio of h to h+oh -->
 			<div style:width="{(h / (h + oh)) * 100}%" class="bg-red"></div>
 			<div class="flex-1 bg-blue"></div>
 		</div>
-		<p class="text-3xl whitespace-nowrap text-black tabular-nums short:text-xl">
+		<p class="text-3xl whitespace-nowrap text-black tabular-nums">
 			<!-- rest is red -->
 			<b class="text-red">{@html chem('H3O+')}</b> : <b class="text-blue">{@html chem('OH-')}</b> =
 			{ratio()}
 		</p>
 	</div>
 
-	<div class="min-h-24 w-full text-xl text-black short:min-h-16 short:text-[1rem]">
+	<div class="min-h-24 w-full text-xl text-black">
 	    {#if !ended}
 			{#if moved}
 			    <!-- not clicked and not moved -->
@@ -223,13 +223,13 @@ snippet > component justifiable??
 				<p class="text-center text-lg text-subtext1">drag the marker to move on</p>
 			{/if}
 		{:else}
-			<div in:fade={{ delay: 1500 }} class="flex flex-col gap-2 short:gap-1">
+			<div in:fade={{ delay: 1500 }} class="flex flex-col gap-2">
 				<p>
 					{@html chem(
 						'Concentrated HCl is 12 M (pH = −log(12) = <text class="text-red-dark">−1.1</text>)'
 					)}
 				</p>
-				<p class="text-lg text-subtext1 short:text-sm">
+				<p class="text-lg text-subtext1">
 					Interesting case: superacids like magic acid (and also superbases) are so strong you can’t use the pH scale
 					<br />We use the Hammett acidity function instead because of water's leveling effect
 				</p>

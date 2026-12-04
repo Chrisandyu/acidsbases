@@ -10,7 +10,18 @@
 		'are you sure?',
 		'are you reaaaally sure??',
 		'are you reeeaaaaaaaaaaaaaaaly sure?',
-		"i don't think you're sure, so you should just give up now"
+		"i don't think you're sure, so you should just give up now",
+		"uhhhhhhhhhhhhhhhh",
+		"stop clicking me",
+		"this is the wrong option",
+		"this is still the wrong option",
+		"there is no point in clicking",
+		"i promise there is no point in clicking",
+		"what even is the point of life?",
+		"if you don't click",
+		"I will give you",
+		"a cookie",
+		"please",
 	];
 	const options = ['increase', 'decrease', 'stay the same'];
 
@@ -48,8 +59,21 @@
 </script>
 
 <!-- 1/10 with a real bar, smaller so it fits inside the big fraction -->
-<!-- tall brackets so they wrap the whole 1/10 -->
-{#snippet paren(c: string)}<span class="text-[1.9em] leading-none font-light">{c}</span>{/snippet}
+<!-- tall brackets so they wrap the whole 1/10. svg stretches but the line stays the same thickness -->
+{#snippet paren(left: boolean)}
+	<svg
+		viewBox="0 0 10 40"
+		preserveAspectRatio="none"
+		class="mx-[0.1em] w-[0.3em] shrink-0 overflow-visible"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2"
+		stroke-linecap="round"
+		aria-hidden="true"
+	>
+		<path vector-effect="non-scaling-stroke" d={left ? 'M9 1 Q1 20 9 39' : 'M1 1 Q9 20 1 39'} />
+	</svg>
+{/snippet}
 
 {#snippet tenth()}<span class="text-[0.7em]"
 		><Fraction>{#snippet top()}1{/snippet}{#snippet bottom()}10{/snippet}</Fraction></span
@@ -60,18 +84,17 @@
 	class="h-full w-full overflow-x-hidden overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-6"
 >
 	<div
-		class="mx-auto flex max-w-5xl flex-col gap-10 text-2xl leading-relaxed text-black short:gap-7 short:text-xl"
+		class="mx-auto flex max-w-5xl flex-col gap-10 text-2xl leading-relaxed text-black"
 	>
 		<section class="flex flex-col items-center gap-5 text-center">
-			<p class="text-3xl short:text-2xl">
-				% ionisation =
+			<p class="text-3xl">
+				<b>% ionisation</b> =
 				<Fraction>
 					{#snippet top()}{@html chem('[H3O+]<sub>eq</sub>')}{/snippet}
 					{#snippet bottom()}[HA]<sub>initial</sub>{/snippet}
 				</Fraction>
 				× 100
 			</p>
-
 		</section>
 
 		<hr class="rounded-full border-t-3 border-text" />
@@ -89,7 +112,8 @@
 					<button
 						onclick={() => choose(i)}
 						disabled={right}
-						class="rounded-xl px-6 py-2 outline-3 -outline-offset-1 transition-colors {right && i === 0
+						class="rounded-xl px-6 py-2 outline-3 -outline-offset-1 transition-colors {right &&
+						i === 0
 							? 'bg-green-light/60 outline-green'
 							: picked === i
 								? 'bg-black/15 outline-black'
@@ -116,7 +140,7 @@
 		</section>
 
 		{#if right}
-			<div in:fade={{ duration: 600 }} data-why class="flex flex-col gap-10 short:gap-7">
+			<div in:fade={{ duration: 600 }} data-why class="flex flex-col gap-10">
 				<hr class="rounded-full border-t-3 border-text" />
 
 				<section class="grid grid-cols-2 gap-12">
@@ -127,9 +151,7 @@
 							<Arrow class="inline w-10 align-middle" />
 							{@html chem('H3O+ + A-')}
 						</p>
-						<p class="text-xl">
-							Each HA just has to collide with water, and water is abundant
-						</p>
+						<p class="text-xl">Each HA just has to collide with water, and water is abundant</p>
 					</div>
 					<div class="flex flex-col gap-3">
 						<p class="font-bold">Joining back</p>
@@ -139,9 +161,7 @@
 							{@html chem('HA + H2O')}
 						</p>
 						<p class="text-xl">
-							{@html chem(
-								'Diluting the solution makes it harder for H3O to find A-'
-							)}
+							{@html chem('Diluting the solution makes it harder for H3O to find A-')}
 						</p>
 					</div>
 				</section>
@@ -149,21 +169,20 @@
 					Same splitting + less joining back = more ionised acid
 				</p>
 
-
 				<section class="flex flex-col items-center gap-4">
 					<p class="mb-3">Equilibrium explanation: dilute by a factor of 10:</p>
-					<p class="mb-4 flex items-center gap-4 text-3xl short:text-2xl">
+					<p class="mb-4 flex items-center gap-4 text-3xl">
 						Q =
 						<Fraction>
 							{#snippet top()}{@html chem('[H3O+][A-]')}{/snippet}
 							{#snippet bottom()}[HA]{/snippet}
 						</Fraction>
-						<Arrow class="w-12" />
+						<span>⇒</span>
 						<Fraction>
-							{#snippet top()}<span class="flex items-center"
-									>{@render paren('(')}{@render tenth()}{@render paren(')')}{@render paren(
-										'('
-									)}{@render tenth()}{@render paren(')')}</span
+							{#snippet top()}<span class="flex items-stretch"
+									>{@render paren(true)}{@render tenth()}{@render paren(false)}{@render paren(
+										true
+									)}{@render tenth()}{@render paren(false)}</span
 								>{/snippet}
 							{#snippet bottom()}{@render tenth()}{/snippet}
 						</Fraction>
@@ -184,8 +203,8 @@
 	.rainbow {
 		background: linear-gradient(
 			90deg,
-			var(--color-red),
-			var(--color-peach),
+			var(--color-red) 10%,
+			var(--color-peach) 30%,
 			var(--color-yellow),
 			var(--color-green),
 			var(--color-blue),

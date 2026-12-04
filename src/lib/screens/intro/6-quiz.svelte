@@ -125,7 +125,7 @@
 </script>
 
 {#snippet choice(qs: number, options: string[], correct: number)}
-	<div class="grid grid-cols-2 gap-3 short:gap-2">
+	<div class="grid grid-cols-2 gap-3">
 		{#each options as text, option (text)}
 			{@const picked = answers[qs] === String(option)}
 			<!--
@@ -135,7 +135,7 @@
 			<button
 				onclick={() => answer(String(qs), qs, String(option))}
 				disabled={locked(qs)}
-				class="relative rounded-xl px-4 py-3 text-center outline-3 -outline-offset-1 transition-[background-color,outline-color,opacity] duration-200 short:py-2
+				class="relative rounded-xl px-4 py-3 text-center outline-3 -outline-offset-1 transition-[background-color,outline-color,opacity] duration-200
 				{optionTailwind(qs, option, correct)}"
 			>
 				<span>{@html chem(text)}</span>
@@ -159,7 +159,7 @@
 		oninput={() => delete marks[qs]}
 		disabled={locked(qs)}
 		inputmode="decimal"
-		class="h-12 {width} rounded-lg border-2 border-black bg-white px-4 py-0 text-center outline-none focus:border-red disabled:bg-white/60 short:h-10 {mark(
+		class="h-12 {width} rounded-lg border-2 border-black bg-white px-4 py-0 text-center outline-none focus:border-red disabled:bg-white/60 {mark(
 			qs
 		)}"
 	/>
@@ -171,13 +171,13 @@
 	bind:this={scroller}
 	class="-mt-8 h-[calc(100%+2rem)] w-full overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem,black_calc(100%-1.5rem),transparent)] py-6"
 >
-	<div class="mx-auto flex max-w-5xl flex-col text-2xl text-black short:text-xl">
+	<div class="mx-auto flex max-w-5xl flex-col text-2xl text-black">
 		{#each questions as question, qs (qs)}
 			{@const part = question.part}
-			<section class="flex gap-6 short:gap-4">
+			<section class="flex gap-6">
 				<!-- number turns into a tick / cross after checking -->
 				<span
-					class="grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold text-white transition-colors duration-500 short:size-10 short:text-xl
+					class="grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold text-white transition-colors duration-500
 					{marks[qs] === undefined
 						? 'bg-black'
 						: marks[qs]
@@ -190,7 +190,7 @@
 					<!--check or x -->
 						<svg
 							viewBox="0 0 24 24"
-							class="size-7 short:size-6"
+							class="size-7"
 							fill="none"
 							stroke="white"
 							stroke-width="4"
@@ -202,7 +202,7 @@
 					{/if}
 				</span>
 
-				<div class="flex min-w-0 flex-1 flex-col gap-4 pt-1.5 short:gap-3 short:pt-1">
+				<div class="flex min-w-0 flex-1 flex-col gap-4 pt-1.5">
 					<p>{@html chem(question.text)}</p>
 
 					{#if part.kind === 'choice'}
@@ -216,7 +216,7 @@
 						<div class="flex items-center gap-3">
 							{@render box(String(qs), qs, 'w-32')}
 							<span>× 10</span>
-							<span class="-mt-8 short:-mt-6">{@render box(`${qs}-e`, qs, 'w-20')}</span>
+							<span class="-mt-8">{@render box(`${qs}-e`, qs, 'w-20')}</span>
 							{#if part.unit}<span class="ml-2">{part.unit}</span>{/if}
 						</div>
 					{/if}
@@ -225,7 +225,7 @@
 					{#if submitted}
 						<p
 							in:fade={{ delay: qs * 80 }}
-							class="rounded-xl border-l-4 px-5 py-3 text-xl leading-relaxed short:text-lg {marks[
+							class="rounded-xl border-l-4 px-5 py-3 text-xl leading-relaxed {marks[
 								qs
 							]
 								? 'border-green bg-green-light/30'
@@ -243,7 +243,7 @@
 			<div class="flex items-center gap-6 pb-2">
 				<Button variant="ghost" onclick={check}>check</Button>
 				<Button color="maroon" onclick={submit}>submit</Button>
-				<p class="text-lg text-subtext0 short:text-[1rem]">
+				<p class="text-lg text-subtext0">
 					check shows questions you got wrong so you can try again<br /><text class="text-maroon"
 						>submit</text
 					> shows answers

@@ -3,6 +3,7 @@
 	import { b2World, b2PolygonShape, b2EdgeShape } from '@box2d/core';
 	import { b2ParticleSystemDef, b2ParticleGroupDef, b2ParticleFlag } from '@box2d/particles';
 	import { phStops } from '$lib/palette';
+	import { fluid } from '$lib/fluid';
 
 	type Props = {
 		// the beaker svg, viewBox 0 0 160 190, glass from (30, 40) down to y 182 and across to x 130
@@ -14,15 +15,17 @@
 
 	let { beaker, fill, pH }: Props = $props();
 
-	const res = 0.5; // the water is drawn at half res, the browser smooths it back out
 	const rim = 40; // beaker units
 	const floor = 179.5; // inside of the bottom
+	const out = 0.5; // beaker units the walls sit out past the middle of the glass line
 	const reach = 0.3; // m around the mouse that gets dragged along
 	const maxMove = 0.15; // m per step, bigger mouse jumps are ignored
 
 	let canvas = $state<HTMLCanvasElement>();
 	let size = $state({ w: 0, h: 0 });
+	// only when it really changes, a new size rebuilds the world
 	function resize() {
+		if (size.w === window.innerWidth && size.h === window.innerHeight) return;
 		size = { w: window.innerWidth, h: window.innerHeight };
 	}
 	$effect(resize);
@@ -31,6 +34,14 @@
 	let pending = 0; // particles still to pour
 	let perFill = 0; // particles for fill = 1
 	let poured = 0;
+	// every particle in beaker units (velocity's already the same on any size), so a rebuild puts the
+	// water back where it was instead of starting over
+	let kept: { x: number; y: number; vx: number; vy: number }[] = [];
+	let keptDrain = 0;
+	// switched tab or window, everything waits
+	let away = false;
+	const leave = () => (away = true);
+	const back = () => (away = document.hidden);
 	let liquid = [0, 0, 0];
 
 	function rgb(name: string) {
@@ -80,12 +91,16 @@
 			y: (box.top + y * scale) / ppm
 		});
 
-		const world = b2World.Create({ x: 0, y: 10 });
-		const ground = world.CreateBody();
-
 		// page sides, open top so the spout can come in
 		const W = w / ppm;
 		const H = h / ppm;
+
+		// the world's measured in beakers, so on a small screen the page is a lot more metres tall
+		// and spills fell so far + fast they broke up into specks. gravity goes with the page height
+		// instead, so a spill takes the same time to reach the floor on any screen (10 on a 950px
+		// tall screen with the big beaker, where it looked right)
+		const world = b2World.Create({ x: 0, y: 95 / H });
+		const ground = world.CreateBody();
 		const side = (x: number) =>
 			ground.CreateFixture({ shape: new b2EdgeShape().SetTwoSided({ x, y: -10 }, { x, y: H }) });
 		side(0);
@@ -122,9 +137,30 @@
 			);
 			ground.CreateFixture({ shape });
 		};
-		wall(22.5, rim, 32.5, 190); // left
-		wall(127.5, rim, 137.5, 190); // right
-		wall(22.5, floor, 137.5, 190); // bottom
+		// the water's edge sits a bit inside its outer particles, so the walls go under the black
+		// line (out past its middle) or theres a gap between the water and the glass
+		const l = 30 - out;
+		const r = 130 + out;
+		const b = 182 + out;
+		wall(l - 10, rim, l, 200); // left
+		wall(r, rim, r + 10, 200); // right
+		wall(l - 10, b, r + 10, b + 10); // bottom
+		// round bottom corners, same curve as the glass
+		const corner = (cx: number, from: number) => {
+			const rad = 12 + out;
+			for (let i = 0; i < 8; i++) {
+				const t0 = from + (i / 8) * (Math.PI / 2);
+				const t1 = from + ((i + 1) / 8) * (Math.PI / 2);
+				ground.CreateFixture({
+					shape: new b2EdgeShape().SetTwoSided(
+						at(cx + rad * Math.cos(t0), 170 + rad * Math.sin(t0)),
+						at(cx + rad * Math.cos(t1), 170 + rad * Math.sin(t1))
+					)
+				});
+			}
+		};
+		corner(42, Math.PI / 2);
+		corner(118, 0);
 
 		const def = new b2ParticleSystemDef();
 		def.radius = radius / ppm;
@@ -134,20 +170,30 @@
 		const water = world.CreateParticleSystem(def);
 		const flags = b2ParticleFlag.b2_viscousParticle;
 
-		// what's already in the beaker (spills don't come back after a resize)
-		const start = untrack(() => Math.min(fill, 1));
-		const shape = new b2PolygonShape();
-		const top = floor - (floor - rim) * start;
-		const a = at(33, top);
-		const b = at(127, floor - 0.5);
-		shape.SetAsBox((b.x - a.x) / 2, (b.y - a.y) / 2, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, 0);
-		const group = new b2ParticleGroupDef();
-		group.shape = shape;
-		group.flags = flags;
-		water.CreateParticleGroup(group);
-		perFill = water.GetParticleCount() / start;
-		poured = Math.round(start * perFill);
-		pending = 0;
+		if (kept.length) {
+			for (const k of kept) {
+				const p = at(k.x, k.y);
+				// the page shrank out from under it
+				if (p.x < 0 || p.x > W || p.y > H) continue;
+				water.CreateParticle({ flags, position: p, velocity: { x: k.vx, y: k.vy } });
+			}
+		} else {
+			// what's in the beaker to start with
+			const start = untrack(() => Math.min(fill, 1));
+			const shape = new b2PolygonShape();
+			const top = floor - (floor - rim) * start;
+			// kept off the round corners, anything started outside their curve gets stuck there
+			const a = at(34, top);
+			const c = at(126, floor - 0.5);
+			shape.SetAsBox((c.x - a.x) / 2, (c.y - a.y) / 2, { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2 }, 0);
+			const group = new b2ParticleGroupDef();
+			group.shape = shape;
+			group.flags = flags;
+			water.CreateParticleGroup(group);
+			perFill = water.GetParticleCount() / start;
+			poured = Math.round(start * perFill);
+			pending = 0;
+		}
 
 		// the mouse drags nearby water along with it. no solid ball, so nothing to teleport
 		// or crawl back when the mouse leaves and returns
@@ -170,7 +216,7 @@
 		const drainX = W / 2;
 		const drainY = H;
 		const below = box.bottom / ppm; // anything lower than the beaker is spill
-		let drain = 0; // 0 closed 1 open
+		let drain = keptDrain; // 0 closed 1 open
 
 		function step() {
 			t += 1 / 60;
@@ -208,15 +254,15 @@
 						water.DestroyParticle(i);
 						continue;
 					}
-					// make sure drain don't pull past floor
-					if (p.y > drainY) continue;
 					const dx = drainX - p.x;
 					const dy = drainY - p.y;
 					// scuffed gravity
 					const dist = Math.hypot(dx, dy) || 0.01;
 					const near = Math.max(0, 1 - dist / 2.5);
 					vel[i].x += (Math.sign(dx) * 0.04 + (dx / dist) * 0.3 * near) * drain;
-					vel[i].y += (dy / dist) * 0.3 * near * drain;
+					// not up though, or it pulls what's fallen through back up. (still sideways, stuff
+					// sat a hair under the floor line got skipped + kept the hole open forever)
+					if (p.y < drainY) vel[i].y += (dy / dist) * 0.3 * near * drain;
 				}
 			}
 
@@ -236,93 +282,55 @@
 			world.Step(1 / 60, { velocityIterations: 6, positionIterations: 2, particleIterations: 3 });
 		}
 
-		// drawing: soft coloured dots at half res, then anything faint is cut and anything dense
-		// goes solid, so the dots merge into one continuous body of water. the canvas is
-		// stretched to full size by the browser, which smooths the edge
-		canvas.width = Math.ceil(w * res);
-		canvas.height = Math.ceil(h * res);
-		const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-		const r = radius * 2.6 * res;
-		function blob(c: number[]) {
-			const b = document.createElement('canvas');
-			b.width = b.height = Math.ceil(r * 2);
-			const bctx = b.getContext('2d');
-			const g = bctx.createRadialGradient(r, r, 0, r, r, r);
-			g.addColorStop(0, `rgba(${c.join()},1)`);
-			g.addColorStop(1, `rgba(${c.join()},0)`);
-			bctx.fillStyle = g;
-			bctx.fillRect(0, 0, b.width, b.height);
-			return b;
-		}
-		let solution = blob(liquid);
-		let solutionColor = liquid;
-
-		// alpha in -> alpha out: between under 40% gone over ~60% solid
-		const edge = new Uint8ClampedArray(256);
-		for (let i = 0; i < 256; i++) edge[i] = ((i / 255 - 0.4) / 0.2) * 235;
+		// drawing is all in fluid.ts, this just hands it the particles
+		let gl = fluid(canvas, w, h);
+		// firefox can take the webgl away (background tab + low memory) and the water froze on
+		// screen. say we want it back, then redo it
+		const lost = (e: Event) => e.preventDefault();
+		const restored = () => (gl = fluid(canvas!, w, h));
+		canvas.addEventListener('webglcontextlost', lost);
+		canvas.addEventListener('webglcontextrestored', restored);
+		let pts = new Float32Array(0);
+		// inside the glass in css px, down to where the round corners start, + the floor and how far
+		// the lips stick out (same as the walls are thick)
+		const px = (x: number, y: number) => ({ x: box.left + x * scale, y: box.top + y * scale });
+		const glass = { l: px(l, 0).x, t: px(0, rim).y, r: px(r, 0).x, b: px(0, 170).y, floor: px(0, b).y, lip: 10 * scale };
+		const put = (to: Float32Array, i: number, x: number, y: number, vx: number, vy: number) => {
+			to[i * 4] = x;
+			to[i * 4 + 1] = y;
+			to[i * 4 + 2] = vx;
+			to[i * 4 + 3] = vy;
+		};
 
 		let raf = 0;
 		let then = performance.now();
 		let behind = 0;
 		function frame(now: number) {
-			behind = Math.min(behind + now - then, 100);
+			behind = away ? 0 : Math.min(behind + now - then, 100);
 			then = now;
 			for (; behind >= 1000 / 60; behind -= 1000 / 60) step();
 
-			// recolour solution dots
-			if (liquid !== solutionColor) {
-				solution = blob(liquid);
-				solutionColor = liquid;
-			}
-
 			const n = water.GetParticleCount();
 			const pos = water.GetPositionBuffer();
-			ctx.clearRect(0, 0, canvas.width, canvas.height);
-			let x0 = Infinity;
-			let y0 = Infinity;
-			let x1 = -Infinity;
-			let y1 = -Infinity;
+			const vel = water.GetVelocityBuffer();
+			if (pts.length < n * 4) pts = new Float32Array(n * 8);
 			for (let i = 0; i < n; i++) {
 				const x = pos[i].x * ppm;
 				const y = pos[i].y * ppm;
-				if (y < -2 * radius) continue;
-				ctx.drawImage(solution, x * res - r, y * res - r);
-				x0 = Math.min(x0, x * res - r);
-				y0 = Math.min(y0, y * res - r);
-				x1 = Math.max(x1, x * res + r);
-				y1 = Math.max(y1, y * res + r);
+				const vx = vel[i].x * ppm;
+				const vy = vel[i].y * ppm;
+				put(pts, i, x, y, vx, vy);
 			}
-
-			// only touch pixels around the water
-			if (x1 > x0) {
-				const bx = Math.max(0, Math.floor(x0));
-				const by = Math.max(0, Math.floor(y0));
-				const bw = Math.min(canvas.width, Math.ceil(x1)) - bx;
-				const bh = Math.min(canvas.height, Math.ceil(y1)) - by;
-				const img = ctx.getImageData(bx, by, bw, bh);
-				const a = img.data;
-				for (let i = 3; i < a.length; i += 4) a[i] = edge[a[i]];
-				ctx.putImageData(img, bx, by);
-			}
-
 			// hole goes behind water
-			if (drain > 0.05) {
-				ctx.globalCompositeOperation = 'destination-over';
-				ctx.fillStyle = 'black';
-				ctx.beginPath();
-				ctx.ellipse(
-					drainX * ppm * res,
-					h * res - 2,
-					70 * drain * res,
-					9 * drain * res,
-					0,
-					0,
-					Math.PI * 2
-				);
-				ctx.fill();
-				ctx.globalCompositeOperation = 'source-over';
-			}
+			const open = drain > 0.05 ? drain : 0;
+			gl.draw(
+				pts,
+				n,
+				radius,
+				liquid,
+				{ x: drainX * ppm, y: h - 4, rx: 70 * open, ry: 9 * open },
+				glass
+			);
 
 			raf = requestAnimationFrame(frame);
 		}
@@ -330,12 +338,27 @@
 
 		return () => {
 			cancelAnimationFrame(raf);
+			const pos = water.GetPositionBuffer();
+			const vel = water.GetVelocityBuffer();
+			kept = [];
+			for (let i = 0; i < water.GetParticleCount(); i++)
+				kept.push({
+					x: (pos[i].x * ppm - box.left) / scale,
+					y: (pos[i].y * ppm - box.top) / scale,
+					vx: vel[i].x,
+					vy: vel[i].y
+				});
+			keptDrain = drain;
 			window.removeEventListener('pointermove', onMove);
+			canvas!.removeEventListener('webglcontextlost', lost);
+			canvas!.removeEventListener('webglcontextrestored', restored);
+			gl.destroy();
 		};
 	});
 </script>
 
-<svelte:window onresize={resize} />
+<svelte:window onresize={resize} onblur={leave} onfocus={back} />
+<svelte:document onvisibilitychange={() => (document.hidden ? leave() : back())} />
 
 <!-- the entire page -->
 <canvas bind:this={canvas} class="pointer-events-none fixed inset-0 h-full w-full"></canvas>

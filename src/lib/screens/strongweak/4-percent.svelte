@@ -11,13 +11,15 @@
 		'are you reaaaally sure??',
 		'are you reeeaaaaaaaaaaaaaaaly sure?',
 		"i don't think you're sure, so you should just give up now",
-		"uhhhhhhhhhhhhhhhh",
+		"you are not sure.",
 		"stop clicking me",
 		"this is the wrong option",
 		"this is still the wrong option",
 		"there is no point in clicking",
 		"i promise there is no point in clicking",
-		"what even is the point of life?",
+		"so......",
+		"how was your day today",
+		"wait a sec",
 		"if you don't click",
 		"I will give you",
 		"a cookie",
@@ -161,12 +163,12 @@
 							{@html chem('HA + H2O')}
 						</p>
 						<p class="text-xl">
-							{@html chem('Diluting the solution makes it harder for H3O to find A-')}
+							{@html chem('Diluting the solution makes it harder for H3O+ to collide with A-')}
 						</p>
 					</div>
 				</section>
 				<p class="rainbow text-center font-bold">
-					Same splitting + less joining back = more ionised acid
+					Same amount of splitting + less of joining back = more ionised acid
 				</p>
 
 				<section class="flex flex-col items-center gap-4">

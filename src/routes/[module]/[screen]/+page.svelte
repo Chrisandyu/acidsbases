@@ -62,7 +62,7 @@
 
 	<!--add a way to disabl e btns during animations? -->
 	<footer class="relative z-10 flex justify-between px-10 pb-8">
-		<Button href={screenUrls[i - 1] ?? '/'} variant="ghost">← Back</Button>
-		<Button href={screenUrls[i + 1] ?? '/'} color={module.color}>Next →</Button>
+		<Button href={screenUrls[i - 1] ?? '/'} variant="ghost">&lt;- Back</Button>
+		<Button href={screenUrls[i + 1] ?? '/'} color={module.color}>Next -></Button>
 	</footer>
 </div>

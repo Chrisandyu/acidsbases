@@ -22,7 +22,7 @@
 		{
 			text: 'Which of these can <b>never</b> act as a Brønsted–Lowry acid?',
 			part: { kind: 'choice', options: ['NH3', 'HCO3-', 'Cl-', 'OH-'], answer: 2 },
-			why: "Cl- has no hydrogen to give<br>The other optiions all have an H they can lose(in the right condition) even if they're usually bases"
+			why: "Cl- has no hydrogen to give<br>The other options all have an H they can lose(in the right condition) even if they're usually bases"
 		},
 		{
 			text: 'Ammonia autoionises in the same way as water. What are the products of NH3 + NH3?',

@@ -80,6 +80,15 @@
 	body {
 		@apply bg-base text-text antialiased;
 	}
+	/* underlines go straight through g, p, y instead of breaking round them */
+	* {
+		text-decoration-skip-ink: none;
+	}
+	/* firefox takes the system highlight otherwise, which was bright cyan on the new laptop */
+	::selection {
+		background-color: #b4d5fe;
+		color: inherit;
+	}
 }
 
 /* charges in text, same colour as the text around it. soft lemon glow, big blur + faint so it's a halo not an outline */

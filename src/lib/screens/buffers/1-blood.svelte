@@ -10,10 +10,10 @@
 
 
   const steps = [
-  	{ loop: 'flow', text: '<b class="text-protein">Proteins</b> inn blood keep their shape between pH 7.35 - 7.45', button: 'add acid' },
+  	{ loop: 'flow', text: '<b class="text-protein">Proteins</b> in blood keep their shape between pH 7.35 - 7.45', button: 'add acid' },
   	{ once: 'acid-nobuff', loop: 'denatured', text: 'a', button: 'add a buffer' },
   	{ once: 'buff', loop: 'flow-buff', text: 'a', button: 'add acid' },
-  	{ once: 'base-buff', loop: 'flow-buff', text: 'a', button: null }
+  	{ once: 'acid-buff', loop: 'notdenatured', text: 'a', button: null }
   ];
 
   //videos to load

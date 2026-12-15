@@ -4,6 +4,7 @@
 	import Button from '$lib/components/Button.svelte';
 	import ArrowButton from '$lib/components/ArrowButton.svelte';
 	import BeakerPour from '$lib/components/BeakerPour.svelte';
+	import LogGraph from '$lib/components/LogGraph.svelte';
 	import { chem } from '$lib/chem';
 
 	// 0: dilute (need pH 4 to go on), 1: everything else
@@ -46,6 +47,10 @@
 	let range = $state<string | null>(null);
 
 	let hint = $state(false);
+
+	// log vs -log graphs, after the log question. both share one dot
+	let graphs = $state(false);
+	let dot = $state(5);
 
 	const pH = $derived(1 + dilutions);
 	// colour changes while the water pours in
@@ -262,9 +267,36 @@
 					{@render question('log', 'log(0.001) =')}
 					{#if solved('log')}
 						{@render correct('log(0.001) = log(10<sup>−3</sup>) = −3')}
-						<hr class="divider" />
-						<p in:fade class="text-red">Find the pH of a 0.0000000000000000000001 M solution.</p>
-						{@render question('ph6', 'pH =')}
+						{#if !graphs}
+							<div in:fade><ArrowButton onclick={() => (graphs = true)} /></div>
+						{/if}
+					{/if}
+					<!-- the minus flips log upside down, so more H3O+ = lower pH -->
+					{#if graphs}
+						<div in:fade class="flex flex-col gap-3">
+							<div class="grid grid-cols-2 gap-8">
+								<div class="flex flex-col items-center gap-2">
+									<p class="font-bold">y = log x</p>
+									<LogGraph sign={1} color="var(--color-teal)" bind:x={dot} />
+									<p class="text-center text-xl">x up → y <b class="text-teal">up</b></p>
+								</div>
+								<div class="flex flex-col items-center gap-2">
+									<p class="font-bold">{@html chem('pH = <span class="text-mauve">−</span>log[H3O+]')}</p>
+									<LogGraph
+										sign={-1}
+										color="var(--color-mauve)"
+										xLabel="[H3O+]"
+										yLabel="pH"
+										bind:x={dot}
+									/>
+									<p class="text-center text-xl">{@html chem('[H3O+] up → pH <b class="text-mauve">down</b>')}</p>
+								</div>
+							</div>
+							<p class="text-center">{@html chem('More H3O+ = <b>lower</b> pH')}</p>
+							<hr class="divider" />
+							<p class="text-red">Find the pH of a 0.0000000000000000000001 M solution.</p>
+							{@render question('ph6', 'pH =')}
+						</div>
 					{/if}
 					{#if solved('ph6')}
 						{@render correct('')}
@@ -276,7 +308,7 @@
 			<!-- in-between values -->
 			{#if solved('ph6')}
 				<div in:fade class="flex flex-col gap-3">
-					<p>Concentrations usually arent't exact powers of 10.</p>
+					<p>Concentrations usually aren't exact powers of 10.</p>
 					<p class="text-red">{@html chem('[H+] = 0.003 M. Its pH is between…')}</p>
 					<div class="flex flex-wrap items-center gap-3">
 						{#each ranges as r (r)}

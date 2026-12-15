@@ -47,12 +47,19 @@
 		if (picks[i]) return;
 		if (side === reactions[i].wins) picks[i] = side;
 		else wrong[i] = side;
-		// scroll down to whatever just showed up
+		// scroll down to the why now, then again once the next question's in
 		await tick();
+		root.scrollTo({ top: root.scrollHeight, behavior: 'smooth' });
+		if (!picks[i]) return;
+		await new Promise((r) => setTimeout(r, NEXT));
 		root.scrollTo({ top: root.scrollHeight, behavior: 'smooth' });
 	}
 
 	let popup = $state(false);
+	// gap between the why showing + the next question
+	const NEXT = 1500;
+	const shown = $state(reactions.map((_, i) => i === 0)); // the first one is there from the start
+	let linkShown = $state(false);
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (popup = false)} />
@@ -107,7 +114,10 @@
 		<!-- follows from ka x kb = kw -->
 		<section class="flex flex-col items-center gap-3 text-center">
 			<p class="max-w-10xl text-2xl font-bold">
-				The conjugate base of a strong acid is a weak base + vice versa
+			    The stronger an acid is, the weaker its conjugate base becomes
+			</p>
+			<p class="max-w-10xl text-2xl">
+			    because
 			</p>
 			<p>
 				<span class="text-red">K<sub>a</sub></span> × <span class="text-blue">K<sub>b</sub></span> =
@@ -116,7 +126,7 @@
 		</section>
 
 		<section class="flex flex-col items-center gap-5 text-center">
-			<p class="max-w-8xl">
+			<p class="max-w-8xl text-2xl">
 				You can always predict the direction of any acid/base reaction with this rule:<br />
 				Equilibrium always favours the side with the <b>weaker</b> acid and base
 			</p>
@@ -134,16 +144,23 @@
 			<p>Which side will there be more of at eq?</p>
 			<div class="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 text-3xl">
 				{#each reactions as r, i (i)}
-					<!-- next one shows up once they get the one before -->
+					<!-- next one shows up once they get the one before, after the why's had its moment -->
 					{#if i === 0 || picks[i - 1]}
-						<div in:fade={{ duration: 500 }} class="col-span-3 grid grid-cols-subgrid items-center">
+						<!-- cant be clicked till its faded in, its there invisible during the delay -->
+						<div
+							in:fade={{ duration: 500, delay: i ? NEXT : 0 }}
+							onintroend={() => (shown[i] = true)}
+							class="col-span-3 grid grid-cols-subgrid items-center {shown[i]
+								? ''
+								: 'pointer-events-none'}"
+						>
 							{@render side(i, 'left')}
 							<!-- hcl turns into a one way arrow once they get it -->
 							<Arrow reversible={!(picks[i] && r.oneWay)} class="w-14" />
 							{@render side(i, 'right')}
 							<!-- room for the labels only once they're there, so nope sits right under -->
 							<p
-								class="col-span-3 mb-3 min-h-8 text-center text-xl text-black/75 {picks[
+								class="col-span-3 min-h-8 text-center {i < reactions.length - 1 ? 'mb-8' : ''} text-xl text-black/75 {picks[
 									i
 								]
 									? 'mt-12'
@@ -162,9 +179,11 @@
 			<!-- only once theyve done all 3 -->
 			{#if allDone}
 				<button
-					in:fade={{ duration: 500 }}
+					in:fade={{ duration: 500, delay: NEXT }}
+					onintroend={() => (linkShown = true)}
+					disabled={!linkShown}
 					onclick={() => (popup = true)}
-					class="text-xl text-sapphire underline underline-offset-4 hover:text-sapphire-dark"
+					class="mt-3 mb-6 text-xl text-sapphire underline underline-offset-4 hover:text-sapphire-dark"
 				>
 					why is stronger acid + weaker base → weaker acid + stronger base not possible?
 				</button>

@@ -49,6 +49,22 @@
 
 <div bind:this={root} class="proof h-full w-full overflow-y-auto pt-4 pb-6">
 	<div class="mx-auto flex max-w-6xl flex-col gap-10 text-2xl text-black">
+		<!-- pKa + pKb first, the proof ends on them -->
+		<section class="flex flex-col gap-5">
+			<p>We can use logs to avoid scientific notation (like with pH/pOH):</p>
+			<div class="flex justify-center gap-20 text-3xl">
+				<p><b class="text-red">pK<sub>a</sub></b> = −log <span class="text-red">K<sub>a</sub></span></p>
+				<p><b class="text-blue">pK<sub>b</sub></b> = −log <span class="text-blue">K<sub>b</sub></span></p>
+			</div>
+			<p class="text-center text-xl text-subtext0">
+				(bigger <span class="text-red">K<sub>a</sub></span> = smaller
+				<span class="text-red">pK<sub>a</sub></span>, so lower
+				<span class="text-red">pK<sub>a</sub></span> = stronger acid)
+			</p>
+		</section>
+
+		<hr class="rounded-full border-t-3 border-text" />
+
 		<!-- what we want -->
 		<div class="flex flex-col gap-3">
 			<p>Prove: <span class="text-subtext0">(try to do it yourself!)</span></p>

@@ -26,20 +26,19 @@ export const modules: Module[] = [
 		title: 'Strong vs weak',
 		color: 'peach',
 		screens: [
-			{ slug: 'strength', title: 'Strong and weak' },
 			{ slug: 'addacid', title: 'Adding a strong acid' },
 			{ slug: 'ka', title: 'Ka and Kb' },
-			{ slug: 'pka', title: 'Ka, pKa' },
-			{ slug: 'proof', title: 'Ka × Kb = Kw' },
-			{ slug: 'relative', title: 'Prediction' },
+			{ slug: 'ice', title: 'ICE tables' },
 			{ slug: 'percent', title: 'Percent ionisation' },
-			{ slug: 'ice', title: 'ICE tables' }
+			{ slug: 'proof', title: 'Ka × Kb = Kw' },
+			{ slug: 'relative', title: 'Prediction' }
 		]
 	},
 	{
 		slug: 'buffers',
 		title: 'Buffers',
 		color: 'mauve',
+		// pka is in screens/buffers too, waiting for the common ion bit
 		screens: [{ slug: 'blood', title: 'Blood' }]
 	},
 	{

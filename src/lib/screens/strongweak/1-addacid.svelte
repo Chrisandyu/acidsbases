@@ -167,7 +167,7 @@
 					{@html chem('H3O+ + OH-')}
 				</p>
 			{:else if i === 2}
-				<p class="text-4xl font-bold">{@html chem('Every HCl gives a proton to water')}</p>
+				<p class="text-4xl font-bold">{@html chem('When we add HCl...<br>all the molecules give a proton to water')}</p>
 				<p>{@html chem('(because it\'s a strong acid)')}</p>
 				<p>
 					{@html chem('HCl + H2O')}
@@ -177,13 +177,13 @@
 			{:else if i === 3}
 				<p class="max-w-3xl text-3xl font-bold">
 					{@html chem(
-						'Since [H3O+] increased, equilibrium shifts right to water to maintain K<sub>w</sub> = 10<sup>−14</sup>'
+						'Since [H3O+] increased, equilibrium shifts left to water to maintain K<sub>w</sub> = 10<sup>−14</sup>'
 					)}
 				</p>
 				<p>
-					{@html chem('H3O+ + OH-')}
-					<Arrow class="inline w-10 align-middle" />
 					{@html chem('2H2O')}
+					<Arrow class="inline w-10 align-middle" />
+					{@html chem('H3O+ + OH-')}
 				</p>
 			{/if}
 		</div>

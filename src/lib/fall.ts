@@ -2,7 +2,7 @@
 // with transforms. matter.js does the physics: the hammers + the numbers
 import Matter from 'matter-js';
 
-const { Engine, Bodies, Body, Composite, Events } = Matter;
+const { Engine, Bodies, Body, Composite, Events, Vertices } = Matter;
 
 type V = { x: number; y: number };
 type P = { x: number; y: number; r: number }; // offset from home + rotation in deg
@@ -12,15 +12,21 @@ const G = 2600; // gravity, px/s²
 const STEP = 1000 / 60;
 // bars are this thick (going down from the line) so fast pieces cant go straight through them
 const T = 400;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// everything plays this much faster than real time
+const SPEED = 1.15;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms / SPEED));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 // bright + layered so it reads as white, not grey-blue on the pink
 const GLOW = 'drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #fff)';
 const SMALL = 90; // hammer heights, px
 const GIANT = 420;
-// the hammer picture (head down) as two boxes, fractions of its size: handle + head
+// the hammer picture (head down), fractions of its size: handle box + head outline
 const HANDLE = { l: 0.28, r: 0.7, t: 0, b: 0.74 };
-const HEAD = { l: 0.03, r: 1, t: 0.72, b: 1 };
+// the head's real outline, its bottom left corner is cut off in the picture. a box there stuck out
+// past the pixels + the giant one was hitting the table with thin air
+const HEAD_PTS = [
+	[0.115, 0.7], [0.928, 0.7], [0.998, 0.77], [0.998, 0.98], [0.945, 1], [0.266, 1], [0.01, 0.84], [0.01, 0.77]
+]; // prettier-ignore
 
 // what can hit what. bars are the table lines
 const TABLE = 1, BAR_I = 2, BAR_C = 4, BAR_E = 8, P_I = 16, P_C = 32, P_E = 64, P_E2 = 128, WALL = 256, HAM = 512, FLOOR = 1024; // prettier-ignore
@@ -151,7 +157,7 @@ export async function solve(opts: {
 	let then = performance.now();
 	let spare = 0;
 	function frame(now: number) {
-		spare = Math.min(spare + now - then, STEP * 4);
+		spare = Math.min(spare + (now - then) * SPEED, STEP * 4);
 		then = now;
 		while (spare >= STEP) {
 			if (physics) Engine.update(engine, STEP);
@@ -290,19 +296,23 @@ export async function solve(opts: {
 		hammer.after(el);
 		// picture's top left
 		const at = { x: start.x - w / 2, y: start.y - size / 2 };
-		const part = (f: typeof HEAD) =>
+		const part = (f: typeof HANDLE) =>
 			Bodies.rectangle(
 				at.x + ((f.l + f.r) / 2) * w,
 				at.y + ((f.t + f.b) / 2) * size,
 				(f.r - f.l) * w,
 				(f.b - f.t) * size
 			);
+		const pts = HEAD_PTS.map(([x, y]) => ({ x: at.x + x * w, y: at.y + y * size }));
+		const mid = Vertices.centre(pts);
+		const head = Bodies.fromVertices(mid.x, mid.y, [pts]);
 		const body = Body.create({
-			parts: [part(HANDLE), part(HEAD)],
+			parts: [part(HANDLE), head],
 			restitution: 0.25,
 			friction: 0.7,
 			frictionAir: 0,
-			collisionFilter: { category: HAM, mask: TABLE | HAM }
+			// only the table, they were hitting each other in the air + bouncing off nothing
+			collisionFilter: { category: HAM, mask: TABLE }
 		});
 		Body.setDensity(body, 0.004);
 		// the picture turns round the body's middle
@@ -382,7 +392,7 @@ export async function solve(opts: {
 		);
 		// (or after a bit, in case it somehow misses)
 		await Promise.race([
-			hits(giant, (o) => o === table || o.collisionFilter.category === HAM),
+			hits(giant, (o) => o === table),
 			sleep(2500)
 		]);
 		for (const { body } of hammers) {
@@ -418,7 +428,7 @@ export async function solve(opts: {
 		};
 		jobs.add(steer);
 		await sleep(400);
-		await settled(xs, 3000);
+		await settled(xs, 1500);
 		jobs.delete(steer);
 		keep = null;
 
@@ -426,7 +436,7 @@ export async function solve(opts: {
 		// place, the 0.096 clips the 0.10 on the way past, the left 0.0042 hits the +x + gets knocked home
 		const b0 = box(to);
 		cam = () => b0.y + b0.h / 2;
-		await sleep(700);
+		await sleep(150);
 		const top = root.scrollTop - 40;
 		const floor = Bodies.rectangle(
 			tb.x + tb.w / 2,
@@ -494,7 +504,7 @@ export async function solve(opts: {
 		magnet.style.visibility = 'visible';
 		const high = `translateY(${-stay - size - 40}px)`;
 		// steady speed, like a cheap cartoon
-		const cheap = { duration: 700, easing: 'linear', fill: 'forwards' } as const;
+		const cheap = { duration: 700 / SPEED, easing: 'linear', fill: 'forwards' } as const;
 		await magnet.animate([{ transform: high }, { transform: 'translateY(0)' }], cheap).finished;
 		magnet.animate([{ filter: 'none' }, { filter: GLOW }], { duration: 200, fill: 'forwards' });
 		await Promise.all(
@@ -507,7 +517,7 @@ export async function solve(opts: {
 					const y = lerp(p.y, 0, t) - 26 * 4 * t * (1 - t);
 					return { transform: `translate(${x}px, ${y}px) rotate(${lerp(p.r, 0, t)}deg)` };
 				});
-				await el.animate(frames, { duration: 700, fill: 'forwards' }).finished;
+				await el.animate(frames, { duration: 700 / SPEED, fill: 'forwards' }).finished;
 			})
 		);
 		await sleep(500);

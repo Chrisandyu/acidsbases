@@ -73,6 +73,8 @@ const ERASE_A = Math.PI + 0.5;
 const ERASER = 64 / 697; // how much of the picture's length is eraser, from the top
 const CAM = { ease: 0.08, cap: 40, shove: 55 };
 const GLOW = 'drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff) drop-shadow(0 0 10px #fff)';
+// the hammer + words play this much faster than real time, the pencil bit is real speed
+const SPEED = 1.15;
 const cheap = { duration: 700, easing: 'linear', fill: 'forwards' } as const;
 
 // what can hit what. piece i only hits rope i, the pencil only the equation ropes
@@ -81,7 +83,6 @@ const R = (i: number) => 1 << (5 + i);
 const PEN = 1 << 10, HAM = 1 << 11, FLOOR = 1 << 12; // prettier-ignore
 const KEYS = ['general', 'ka', 'kb', 'paren-ka', 'paren-kb'] as const;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const sign = () => (Math.random() < 0.5 ? -1 : 1);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -100,6 +101,8 @@ export async function general(opts: {
 	record?: boolean; // no show, just the ropes up + the pencil on the mouse to draw the rubbing out
 }) {
 	const { root, section, canvas, hammer, magnet, pencil, record } = opts;
+	let speed = SPEED;
+	const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms / speed));
 
 	// (the page stops them scrolling while its playing, the camera's ours)
 	const most = root.scrollHeight - root.clientHeight;
@@ -421,7 +424,7 @@ export async function general(opts: {
 		return { x: lerp(p.x, now.x, alpha), y: lerp(p.y, now.y, alpha), a: lerp(p.a, now.a, alpha) };
 	}
 	function frame(now: number) {
-		spare = Math.min(spare + now - then, STEP * 4);
+		spare = Math.min(spare + (now - then) * speed, STEP * 4);
 		then = now;
 		while (spare >= STEP) {
 			for (const b of Composite.allBodies(world))
@@ -470,6 +473,12 @@ export async function general(opts: {
 		return until(() => Math.abs(want() - root.scrollTop) < 1 || clock - t0 > 3);
 	};
 	const allHome = () => pieces.every((p) => p.state === 'home');
+	// waits on the physics clock not the real one. a cold page drops frames + the physics falls behind
+	// real time, a real timer would give up on a pencil thats still in the air
+	const after = (s: number) => {
+		const t0 = clock;
+		return until(() => clock - t0 > s);
+	};
 
 	function draw(p: Piece) {
 		if (p.state === 'wait') return;
@@ -493,8 +502,12 @@ export async function general(opts: {
 		const s = Math.sin(d);
 		return { x: p.x + pt.x * c - pt.y * s, y: p.y + pt.x * s + pt.y * c };
 	}
+	// ropes stay hidden till the camera's got them off screen. clicking :) moves the page about a bit
+	// and the top one was showing for a moment before the hammer
+	let ropesOn = false;
 	function drawRopes() {
 		wipe();
+		if (!ropesOn) return;
 		ink2d.strokeStyle = '#111';
 		ink2d.lineWidth = ROPE_W;
 		ink2d.lineCap = ink2d.lineJoin = 'round';
@@ -662,12 +675,16 @@ export async function general(opts: {
 
 	raf = requestAnimationFrame(frame);
 	try {
-		if (record) return await recordRub();
+		if (record) {
+			ropesOn = true;
+			return await recordRub();
+		}
 		const sec = box(section);
 		const h = root.clientHeight;
 		// 1. end of the solution near the bottom of the screen
 		aim = sec.y - h + 40;
 		await arrived();
+		ropesOn = true;
 		await sleep(150);
 
 		// 2. a hammer drops onto the very bottom of the window + bounces. its in front of the page,
@@ -679,7 +696,7 @@ export async function general(opts: {
 			collisionFilter: { category: FLOOR, mask: HAM }
 		});
 		Composite.add(world, floor);
-		await Promise.race([touched(ham), sleep(3000)]);
+		await Promise.race([touched(ham), after(3)]);
 		// (a step later, so it gets its bounce off it first)
 		await sleep(50);
 		Composite.remove(world, floor);
@@ -703,6 +720,7 @@ export async function general(opts: {
 		}
 		await until(allHome);
 
+		speed = 1;
 		// 4. pencil chucked in from the right like the hammers. it lands on Kb's rope first (Kb gets
 		// knocked about), bounces up off it + over onto the rope holding Ka. the pencil's weight then
 		// keeps that rope + Ka pushed down till the magnet takes it
@@ -710,8 +728,13 @@ export async function general(opts: {
 			const kaP = pieces[1];
 			const kbP = pieces[2];
 			const s = toPage(innerWidth + PEN_H, view().y + rand(0.1, 0.3) * h);
-			const hop = { x: ropes[2].x0 + PEN_H * rand(0.4, 0.6), y: ropes[2].top - PEN_W / 2 };
-			const to = { x: ropes[1].x1 - PEN_H / 2 - rand(10, 40), y: ropes[1].top - PEN_W / 2 };
+			// middle of Kb's rope
+			const hop = {
+				x: (ropes[2].x0 + ropes[2].x1) / 2 + rand(-30, 30),
+				y: ropes[2].top - PEN_W / 2
+			};
+			// well in from the peg, any closer + it can tip off the end
+			const to = { x: ropes[1].x1 - PEN_H - rand(0, 30), y: ropes[1].top - PEN_W / 2 };
 			const lie = () => Math.PI / 2 + sign() * rand(0.08, 0.2);
 			const b = Bodies.rectangle(s.x, s.y, PEN_W, PEN_H, {
 				density: PEN_DENSITY,
@@ -734,35 +757,39 @@ export async function general(opts: {
 			async function fly(spot: V, a: number) {
 				let flying = true;
 				until(() => !flying || steer(b, spot, a));
-				await Promise.race([touched(b), sleep(2500)]);
+				await Promise.race([touched(b), after(2.5)]);
 				flying = false;
 			}
 			await fly(hop, lie());
 			unpin(kbP);
 			// bounces up off it + over to Ka's rope, a bit of a turn on it
 			b.collisionFilter.mask = R(1);
+			// no bounce off Ka's rope, it was hopping along it + ending up on top of the Ka
+			b.restitution = 0;
 			throwTo(b.position, to, rand(0.5, 0.6));
-			Body.setAngularVelocity(b, b.angularVelocity * 0.5 + sign() * rand(0.03, 0.08));
+			// barely any spin, spinning fast it can land on its point + get flung off
+			Body.setAngularVelocity(b, sign() * rand(0.02, 0.05));
 			await fly(to, lie());
 			kaP.held = true;
 			unpin(kaP);
-			// the rope catches it: most of the sideways speed goes into it, then it skids to a stop
-			Body.setVelocity(b, { x: b.velocity.x * 0.2, y: b.velocity.y });
+			// the rope catches it: all the sideways speed goes into it. then its just normal physics
+			// (it can land on its point + tip over) right up till the magnet's aura takes it, no thick
+			// air or freezing it, both looked fake
+			Body.setVelocity(b, { x: 0, y: b.velocity.y });
+			// keeps a bit of its spin so it rolls a little as it lands
+			Body.setAngularVelocity(b, b.angularVelocity * 0.3);
+			// the rope springing back can fling it up + off the end, so for a moment nothing going up.
+			// falling + tipping over stay normal
 			const t1 = clock;
 			until(() => {
-				Body.setVelocity(b, { x: b.velocity.x * 0.9, y: b.velocity.y });
-				Body.setAngularVelocity(b, b.angularVelocity * 0.9);
-				return clock - t1 > 1;
+				if (b.velocity.y < 0) Body.setVelocity(b, { x: b.velocity.x, y: b.velocity.y * 0.6 });
+				return clock - t1 > 0.8;
 			});
-			// thick air on it so it lies there dead still instead of twitching, Ka + its rope stay
-			// pushed down under it. magnet comes once its about stopped
-			b.frictionAir = 0.3;
-			const t0 = clock;
-			await until(() => (b.speed < 0.2 && b.angularSpeed < 0.01) || clock - t0 > 1.5);
 		}
 		const held = pen!;
 
-		// 5. magnet comes down to the top of the screen like before + glows, its aura takes the pencil
+		// 5. magnet comes down to the top of the screen like before + glows, its aura takes the pencil.
+		// sets off as soon as the pencil lands, while its still settling
 		const B = section.getBoundingClientRect();
 		const stay = view().y + 8;
 		magnet.style.width = `${MAG}px`;

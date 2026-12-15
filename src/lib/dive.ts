@@ -279,10 +279,12 @@ export function createDive(canvas: HTMLCanvasElement) {
 		// first one goes near the middle under the text
 		const off = (m: Mol) => Math.hypot(m.x - W / 2, m.y - b.top - 40 * u);
 		mate = mols.reduce((a, m) => (off(m) < off(a) ? m : a));
-		const free = mols.filter((m) => m !== mate);
+		// left to right, so each one gets its own strip of the width and they dont all bunch up one side
+		const free = mols.filter((m) => m !== mate).sort((a, b) => a.x - b.x);
 		const count = Math.min(clamp(Math.round(W / 220), 4, 8), free.length + 1);
+		const strip = free.length / (count - 1);
 		for (let i = 0; i < count; i++) {
-			const w = i ? free.splice(Math.floor(Math.random() * free.length), 1)[0] : mate;
+			const w = i ? free[Math.floor((i - 1 + Math.random()) * strip)] : mate;
 			const side = i ? (Math.random() < 0.5 ? -1 : 1) : w.x > W / 2 ? -1 : 1;
 			// hero a bit further off so u can see its H go across
 			const gap = (i ? 70 : 150) * u;

@@ -34,7 +34,6 @@
 		C0: { test: oneOf('-x'), show: '−x' },
 		C3: { test: oneOf('+x', 'x'), show: '+x' },
 		E0: { test: oneOf('0.80-x', '0.8-x'), show: '0.80 − x', w: 'w-36' },
-		E2: { test: oneOf('x', '+x', '0+x'), show: 'x' },
 		E3: { test: oneOf('x', '+x', '0+x'), show: 'x' },
 		x: { test: near(3.75e-3, 3.85e-3), show: '', w: 'w-40' },
 		pH: { test: near(2.41, 2.43), show: '' }
@@ -71,22 +70,31 @@
 	const all = (keys: string[]) => keys.every((k) => ok[k]);
 	const initial = ['I0', 'I2', 'I3'];
 	const change = ['C0', 'C3'];
-	const equilibrium = ['E0', 'E2', 'E3'];
+	const equilibrium = ['E0', 'E3']; // E2 is x, it goes in with the walkthrough
 
 	// the walkthrough after the I row, one line each. spot = what the light is on, none = light opens up.
-	// add = tacks onto the line before instead of replacing it. also = a second light that comes in too
-	const talk: { say: string; spot: string | null; add?: boolean; also?: string }[] = [
+	// add = tacks onto the line before instead of replacing it, br = on its own line under it.
+	// also = more lights that come in too
+	type Talk = { say: string; spot: string | null; add?: boolean; br?: boolean; also?: string[] };
+	const talk: Talk[] = [
 		{ say: 'We have Ka', spot: 'ka' },
-		{ say: 'and we are trying to find [H3O+]', spot: 'h3o', add: true },
-		{ say: 'so we define it as x', spot: 'h3o', also: 'C2' },
-		{ say: 'We can find the conjugate base because it’s the same as [H3O+]', spot: 'base' },
+		{ say: 'and we are trying to find [H3O+] at equilibrium', spot: 'h3o', add: true },
+		{ say: 'so we define it as x', spot: 'h3o', add: true, br: true, also: ['C2', 'E2'] },
 		{
-			say: 'and we can find the amount of acid at eq because it’s the initial acid added subtracted by the amount of base at equilibrium',
+			say: 'Since we know Ka, if we write everything in terms of x we can solve for x and get the pH',
+			spot: 'ka'
+		},
+		{ say: 'The amount of conjugate base at eq. is equal to the amount of H3O+ that has been created', spot: 'base' },
+		{
+			say: 'And the amount of leftover acid at eq. is the initial acid amount of acid minus the amount that disassociated',
 			spot: 'acid'
 		},
-		{ say: 'So fill out the ICE table!', spot: null }
+		{ say: 'So fill out the ice table!', spot: null }
 	];
 
+	// after the table: Ka slides down, then 1 [H3O+] -> x, 2 [CH3COO-] -> x, 3 [CH3COOH] -> 0.80 - x,
+	// 4 Ka -> its number + the 5% rule
+	let sub = $state(0);
 	let started = $state(false);
 	let lit = $state(false); // goes dark first, then the light comes in
 	let line = $state(0); // which talk line
@@ -99,6 +107,7 @@
 		started = lit = true;
 		for (const k of Object.keys(blanks)) ok[k] = true;
 		line = talk.length;
+		sub = 4;
 	}
 
 	const stage = $derived(
@@ -131,13 +140,13 @@
 	});
 	const parts = $derived.by(() => {
 		if (!lit) return [];
-		if (stage === 1) return ['How much of each initial reactants do we have?'];
+		if (stage === 1) return [{ say: 'How much of each initial reactant do we have?', spot: null }];
 		if (stage !== 2) return [];
 		let end = first + 1;
 		while (talk[end]?.add) end++;
-		return talk.slice(first, end).map((t) => t.say);
+		return talk.slice(first, end);
 	});
-	const caption = $derived(stage === 2 ? talk[line].say : parts.join(' '));
+	const caption = $derived(stage === 2 ? talk[line].say : parts.map((t) => t.say).join(' '));
 
 	// each line waits long enough to read it, click skips
 	$effect(() => {
@@ -173,7 +182,7 @@
 		if (stage === 2) {
 			const t = talk[line];
 			if (t.spot) w.main = { spot: t.spot, from: offBR };
-			if (t.also) w.also = { spot: t.also, from: offBL };
+			t.also?.forEach((spot, i) => (w[`also${i}`] = { spot, from: i ? offTL : offBL }));
 		}
 		return w;
 	});
@@ -260,12 +269,16 @@
 			if ([' ', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key))
 				e.preventDefault();
 		};
+		// dragging a text selection up or down scrolls the page too, so no selecting while it plays
+		getSelection()?.removeAllRanges();
 		root.addEventListener('wheel', block, { passive: false });
 		root.addEventListener('touchmove', block, { passive: false });
+		root.addEventListener('selectstart', block);
 		addEventListener('keydown', keys);
 		return () => {
 			root.removeEventListener('wheel', block);
 			root.removeEventListener('touchmove', block);
+			root.removeEventListener('selectstart', block);
 			removeEventListener('keydown', keys);
 		};
 	});
@@ -299,8 +312,40 @@
 	const bottom = () => glideTo(() => root.scrollTo({ top: root.scrollHeight, behavior: 'smooth' }));
 	$effect(() => {
 		if (stage < 4) return;
+		void sub;
 		tick().then(bottom);
 	});
+	// the swaps go one at a time, first one waits for the slide
+	$effect(() => {
+		if (stage < 4 || sub >= 4) return;
+		const wait = setTimeout(() => sub++, sub ? 2200 : PAUSE + 1600);
+		return () => clearTimeout(wait);
+	});
+	// same colour in the E row + where it goes in Ka, so you can see where each one came from
+	const tints: Record<string, [number, string]> = {
+		E2: [1, 'text-blue'],
+		E3: [2, 'text-green'],
+		E0: [3, 'text-mauve']
+	};
+	const tint = (spot: string) => (tints[spot] && sub >= tints[spot][0] ? tints[spot][1] : '');
+	// the Ka line comes down from the one at the top. fades in on the way so it doesnt sit right on
+	// top of the original at the start
+	// waits PAUSE ms after the table's done first
+	const PAUSE = 800;
+	function slide(node: HTMLElement) {
+		const a = root.querySelector('[data-eq]')!.getBoundingClientRect();
+		const b = node.getBoundingClientRect();
+		node.animate(
+			[
+				{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)`, opacity: 0 },
+				{ opacity: 1, offset: 0.15 },
+				{ transform: 'none', opacity: 1 }
+			],
+			{ duration: 1100, delay: PAUSE, fill: 'backwards', easing: 'cubic-bezier(0.5, 0, 0.2, 1)' }
+		);
+	}
+	// how wide each bit of the Ka line is before (a) + after (b) its swap
+	const wide = $state<Record<string, number>>({});
 
 	// their turn, ka from pH. a x 10^b
 	const ka = $derived(num(typed.a) * 10 ** num(typed.b));
@@ -397,9 +442,6 @@
 		} finally {
 			busy = false;
 		}
-		// the debug button's back under it
-		await tick();
-		bottom();
 	}
 </script>
 
@@ -446,6 +488,27 @@
 			{/key}
 		</span>
 	{/if}
+{/snippet}
+
+<!-- one bit of the Ka line swapping for what goes in it. the old one fades out as the new one fades
+ in, the width eases between them so the line doesnt jump. late = the new one waits for the room -->
+{#snippet swap(n: number, from: string, to: string, late = false)}
+	<span
+		class="inline-grid grid-cols-[minmax(0,1fr)] justify-items-center whitespace-nowrap transition-[width] duration-500"
+		style:width={wide[`${n}a`] && wide[`${n}b`] ? `${wide[`${n}${sub >= n ? 'b' : 'a'}`]}px` : undefined}
+	>
+		<span
+			bind:offsetWidth={wide[`${n}a`]}
+			class="[grid-area:1/1] transition-opacity duration-300 {sub >= n ? 'opacity-0' : ''}"
+			>{@html from}</span
+		>
+		<span
+			bind:offsetWidth={wide[`${n}b`]}
+			class="[grid-area:1/1] transition-opacity {late
+				? 'delay-500 duration-500'
+				: 'delay-150 duration-500'} {sub >= n ? '' : 'opacity-0'}">{@html to}</span
+		>
+	</span>
 {/snippet}
 
 <!-- proper root sign, grows with whats inside. the svg's top end meets the bar -->
@@ -506,7 +569,9 @@
 					<!-- fixed height so the row doesnt grow when a box shows up -->
 					<span
 						data-spot={spots && j !== 1 ? `${row.letter}${j}` : undefined}
-						class="flex h-[1.6em] items-center px-1"
+						class="flex h-[1.6em] items-center px-1 transition-colors duration-500 {spots
+							? tint(`${row.letter}${j}`)
+							: ''}"
 					>
 						{#if j === 1}
 							<!-- water is a liquid, it stays out of K -->
@@ -544,7 +609,9 @@
 
 <div
 	bind:this={root}
-	class="h-full w-full overflow-x-hidden overflow-y-auto [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-10"
+	class="h-full w-full overflow-x-hidden [scrollbar-gutter:stable] {playing
+		? 'overflow-y-hidden'
+		: 'overflow-y-auto'} [mask-image:linear-gradient(to_bottom,transparent,black_1.5rem)] pt-4 pb-10"
 >
 	<div
 		class="mx-auto flex max-w-5xl flex-col gap-10 text-2xl leading-relaxed text-black"
@@ -561,8 +628,8 @@
 			</section>
 
 			<p class="text-3xl">
-				<span data-spot="ka" class="inline-flex items-center gap-3 px-2">
-					<span class="text-red">K<sub>a</sub></span> =
+				<span data-eq class="inline-flex items-center gap-3 px-2">
+					<span data-spot="ka" class="text-red">K<sub>a</sub></span> =
 					<Fraction>
 						{#snippet top()}<span data-spot="h3o">{@html chem('[H3O+]')}</span><span
 								data-spot="base">{@html chem('[CH3COO-]')}</span
@@ -591,7 +658,12 @@
 					{
 						letter: 'E',
 						rest: 'quilibrium',
-						cells: stage >= 3 && all(change) ? ['?E0', '', '?E2', '?E3'] : ['', '', '', ''],
+						cells: [
+							stage >= 3 && all(change) ? '?E0' : '',
+							'',
+							xIn ? 'x' : '',
+							stage >= 3 && all(change) ? '?E3' : ''
+						],
 						idk: stage === 3 && all(change) && !all(equilibrium) ? equilibrium : undefined
 					}
 				],
@@ -612,30 +684,78 @@
 			{/if}
 		</section>
 
-		<!-- E row into Ka, then solve -->
+		<!-- Ka comes down, the E row goes into it, then solve -->
 		{#if stage >= 4}
-			<section in:fade data-stage="4" class="flex flex-col items-center gap-4">
-				<p class="flex items-center gap-3 text-3xl">
-					<span>1.8 × 10<sup>−5</sup> =</span>
+			<section data-stage="4" class="flex flex-col items-center gap-4">
+				<p use:slide class="flex items-center gap-3 text-3xl">
+					{@render swap(4, '<span class="text-red">K<sub>a</sub></span>', '1.8 × 10<sup>−5</sup>', true)}
+					=
 					<Fraction>
-						{#snippet top()}x<sup>2</sup>{/snippet}
-						{#snippet bottom()}0.80 <span class="opacity-30">− x</span>{/snippet}
+						<!-- the brackets stay, just whats in them swaps -->
+						{#snippet top()}[{@render swap(
+								1,
+								chem('H3O+'),
+								'<span class="text-blue">x</span>'
+							)}][{@render swap(
+								2,
+								chem('CH3COO-'),
+								'<span class="text-green">x</span>'
+							)}]{/snippet}
+						{#snippet bottom()}[{@render swap(
+								3,
+								chem('CH3COOH'),
+								`<span class="text-mauve">0.80 <span class="transition-opacity duration-700 ${sub >= 4 ? 'opacity-30' : ''}">− x</span></span>`
+							)}]{/snippet}
 					</Fraction>
 				</p>
-				<p>
-					x is very tiny so 0.80 − x ≈ 0.80 <span class="text-green">(5% rule)</span>
+				<p
+					class="h-8 text-xl text-subtext0 transition-opacity duration-500 {sub >= 1 && sub < 4
+						? ''
+						: 'opacity-0'}"
+				>
+					(from the equilibrium row)
 				</p>
-				<p class="mt-2 flex items-center gap-3 text-3xl">
-					{#if ok.x}
-						<span in:fade class="flex items-center gap-3">
-							x = {@render sqrt('1.8 × 10<sup>−5</sup> × 0.80')}
-							<span>= 3.8 × 10<sup>−3</sup> M</span>
-						</span>
-					{:else}
-						x = {@render blank('x')} M
-					{/if}
-				</p>
-				{#if stage === 4}{@render idkButton(['x'])}{/if}
+				{#if sub >= 4}
+					<!-- waits for the 1.8 x 10^-5 to go in -->
+					<div in:fade={{ delay: 900 }} class="flex flex-col items-center gap-4">
+						<p>
+							<span class="text-red">K<sub>a</sub></span> is tiny so x is small compared to 0.80, so 0.80 −
+							x ≈ 0.80
+						</p>
+						<p class="max-w-3xl text-center text-xl">
+							<b class="text-green">5% rule</b>: if x is less than 5% of the initial acid/base, you can
+							ignore it (i know, the rule is kinda arbitrary). Otherwise, you can solve
+							the quadratic equation
+						</p>
+						<p class="mt-2 flex items-center gap-3 text-3xl">
+							{#if ok.x}
+								<span in:fade class="flex items-center gap-3">
+									x = {@render sqrt('1.8 × 10<sup>−5</sup> × 0.80')}
+									<span>= 3.8 × 10<sup>−3</sup> M</span>
+								</span>
+							{:else}
+								x = {@render blank('x')} M
+							{/if}
+						</p>
+						{#if stage === 4}{@render idkButton(['x'])}{/if}
+						{#if ok.x}
+							<!-- x over initial, the 5% check -->
+							<p in:fade class="flex items-center gap-3 text-xl">
+								<Fraction>
+									{#snippet top()}x{/snippet}
+									{#snippet bottom()}initial{/snippet}
+								</Fraction>
+								× 100 =
+								<Fraction>
+									{#snippet top()}3.8 × 10<sup>−3</sup>{/snippet}
+									{#snippet bottom()}0.80{/snippet}
+								</Fraction>
+								× 100 = 0.48%
+								<span class="text-green">&lt;&lt; 5% so ignoring x is ok</span>
+							</p>
+						{/if}
+					</div>
+				{/if}
 			</section>
 		{/if}
 
@@ -792,20 +912,6 @@
 								</div>
 							</section>
 						{/if}
-						{#if solved >= 3 && !busy}
-							<div class="flex justify-center gap-6">
-								<button onclick={play} class="text-sm text-black/40 underline">debug</button>
-								{#if generalOn}
-									<button onclick={() => playGeneral()} class="text-sm text-black/40 underline"
-										>debug 2</button
-									>
-									<button
-										onclick={() => playGeneral(true)}
-										class="text-sm text-black/40 underline">record erase</button
-									>
-								{/if}
-							</div>
-						{/if}
 					</section>
 				{/if}
 			</div>
@@ -856,7 +962,7 @@
 	<!-- goes from white to black as the dark fades, so the last line still reads -->
 	<div
 		transition:fade={{ duration: 400 }}
-		class="caption pointer-events-none fixed bottom-[3%] left-1/2 z-50 flex w-[min(56rem,90vw)] -translate-x-1/2 flex-col items-center gap-4 text-center"
+		class="caption pointer-events-none fixed bottom-[3%] left-1/2 z-50 flex w-[min(84rem,94vw)] -translate-x-1/2 flex-col items-center gap-4 text-center"
 		style:color="color-mix(in oklab, white {a * 100}%, var(--color-black))"
 	>
 		<!-- the whole line's there from the start (invisible) so nothing shifts when the next bit shows -->
@@ -864,9 +970,10 @@
 			<p in:fade={{ duration: 300 }} class="text-4xl leading-snug font-semibold">
 				{#each parts as part, i (i)}
 					<span
-						class="transition-opacity duration-500 {stage !== 2 || first + i <= line
+						class="transition-opacity duration-500 {part.br ? 'block' : ''} {stage !== 2 ||
+						first + i <= line
 							? ''
-							: 'opacity-0'}">{@html shown(part)}</span
+							: 'opacity-0'}">{@html shown(part.say)}</span
 					>{' '}
 				{/each}
 			</p>

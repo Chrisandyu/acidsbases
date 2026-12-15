@@ -96,11 +96,11 @@
 
 <!-- z-67 soooooo -->
 <div class="relative z-67 flex h-full w-full flex-col">
-	<!-- anim centered .above water-->
+	<!-- anim centered .above water. overflow-visible, the proton dips below the viewbox when it lets go -->
 	<div class="flex justify-center">
 		<svg
 			viewBox="80 15 230 100"
-			class="w-sm shrink-0"
+			class="w-sm shrink-0 overflow-visible"
 			role="img"
 			aria-label="one water passing a proton to another"
 		>
